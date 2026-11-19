@@ -1,0 +1,7 @@
+$kind: collection
+description: Visi API metodai + klaidų scenarijai. Paleisti visą kolekciją (Run collection) iš eilės.
+variables:
+  baseUrl: http://localhost:8080/api
+  restaurantId: ""
+  menuItemId: ""
+  orderId: ""

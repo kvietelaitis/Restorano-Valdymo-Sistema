@@ -1,0 +1,11 @@
+# Use this workspace to collaborate
+workspace:
+  id: 3a647102-78c9-4864-8578-7af1a03ab0fe
+
+localResources:
+  specs:
+    - ../src/main/resources/static/openapi.yaml
+
+cloudResources:
+  collections:
+    ../postman/collections/Restorano užsakymų sistema: 0a9622e8-4d2e-4679-8059-2de3fc0607ff

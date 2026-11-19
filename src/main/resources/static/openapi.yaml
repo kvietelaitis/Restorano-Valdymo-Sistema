@@ -1,0 +1,527 @@
+openapi: 3.0.3
+info:
+  title: Restorano užsakymų sistema – REST API
+  version: 1.0.0
+  description: |
+    REST API restoranų tinklo valdymui. Kiekvienas `Restaurant` – atskira tinklo vieta (filialas)
+    su savo adresu, darbo laiku, meniu ir užsakymais.
+
+    Hierarchija:
+    - `Restoranas` → `Meniu punktas` (`/restaurants/{restaurantId}/menu-items`)
+    - `Restoranas` → `Užsakymas` → `Užsakymo punktai` (`/restaurants/{restaurantId}/orders/{orderId}/items`)
+
+    Atsako kodai:
+    - **200** – sėkminga užklausa, **201** – resursas sukurtas (su `Location` antrašte), **204** – resursas ištrintas
+    - **400** – neteisingai suformuotas JSON / neteisingi reikšmių tipai / neteisingas kelio parametras
+    - **404** – resursas nerastas (arba nepriklauso nurodytam restoranui)
+    - **415** – `Content-Type` ne `application/json`
+    - **422** – JSON teisingas, bet reikšmės nepraeina validacijos / verslo taisyklių
+# Autentifikacija bus įgyvendinta 2 laboratoriniame darbe – kol kas visi metodai vieši.
+security: []
+servers:
+  - url: http://localhost:8080/api
+tags:
+  - name: Restaurants
+    description: Restoranų tinklo vietos
+  - name: Menu items
+    description: Konkretaus restorano meniu punktai
+  - name: Orders
+    description: Konkretaus restorano užsakymai
+
+paths:
+  /restaurants:
+    get:
+      tags: [Restaurants]
+      operationId: listRestaurants
+      summary: Gauti visas tinklo vietas
+      responses:
+        '200':
+          description: Restoranų sąrašas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Restaurant' }
+    post:
+      tags: [Restaurants]
+      operationId: createRestaurant
+      summary: Pridėti naują tinklo vietą
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestaurantRequest' }
+            example:
+              name: Smuklė Vilnius
+              description: Nauja tinklo vieta Vilniaus senamiestyje
+              address: Pilies g. 20, Vilnius
+              phone: "+370 600 12345"
+              email: vilnius@smukle.lt
+              openingHours: Kasdien 11:00–23:00
+      responses:
+        '201':
+          description: Restoranas sukurtas
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restaurant' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /restaurants/{restaurantId}:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+    get:
+      tags: [Restaurants]
+      operationId: getRestaurant
+      summary: Gauti restoraną
+      responses:
+        '200':
+          description: Restoranas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restaurant' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Restaurants]
+      operationId: updateRestaurant
+      summary: Atnaujinti restoraną (pilnas pakeitimas)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestaurantRequest' }
+      responses:
+        '200':
+          description: Atnaujintas restoranas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restaurant' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Restaurants]
+      operationId: deleteRestaurant
+      summary: Ištrinti restoraną (kartu ištrinami jo meniu punktai ir užsakymai)
+      responses:
+        '204': { description: Restoranas ištrintas }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /restaurants/{restaurantId}/menu-items:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+    get:
+      tags: [Menu items]
+      operationId: listMenuItems
+      summary: Gauti visus restorano meniu punktus
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Filtruoti pagal kategoriją
+          schema: { $ref: '#/components/schemas/MenuCategory' }
+      responses:
+        '200':
+          description: Meniu punktų sąrašas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MenuItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Menu items]
+      operationId: createMenuItem
+      summary: Pridėti meniu punktą
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MenuItemRequest' }
+            example:
+              name: Kibinai su aviena
+              description: 2 vnt., su sultiniu.
+              price: 6.40
+              category: APPETIZER
+              available: true
+      responses:
+        '201':
+          description: Meniu punktas sukurtas
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /restaurants/{restaurantId}/menu-items/{menuItemId}:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+      - $ref: '#/components/parameters/menuItemId'
+    get:
+      tags: [Menu items]
+      operationId: getMenuItem
+      summary: Gauti meniu punktą
+      responses:
+        '200':
+          description: Meniu punktas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Menu items]
+      operationId: updateMenuItem
+      summary: Atnaujinti meniu punktą (kaina, aprašymas, kategorija, prieinamumas)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MenuItemRequest' }
+      responses:
+        '200':
+          description: Atnaujintas meniu punktas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Menu items]
+      operationId: deleteMenuItem
+      summary: Pašalinti meniu punktą
+      description: Esamuose užsakymuose patiekalo pavadinimas ir kaina išlieka (jie nukopijuojami užsakymo metu).
+      responses:
+        '204': { description: Meniu punktas ištrintas }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /restaurants/{restaurantId}/orders:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: Gauti visus restorano užsakymus
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filtruoti pagal būseną
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+      responses:
+        '200':
+          description: Užsakymų sąrašas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Pateikti užsakymą
+      description: |
+        Naujas užsakymas visada gauna būseną `PENDING`. Patiekalo pavadinimas ir kaina
+        nukopijuojami iš meniu. Meniu punktas turi priklausyti tam pačiam restoranui ir būti prieinamas, kitaip – 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+            example:
+              tableNumber: 6
+              customerName: Tomas
+              note: Be svogūnų
+              items:
+                - { menuItemId: 1, quantity: 2 }
+                - { menuItemId: 6, quantity: 1 }
+      responses:
+        '201':
+          description: Užsakymas sukurtas
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /restaurants/{restaurantId}/orders/{orderId}:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+      - $ref: '#/components/parameters/orderId'
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Gauti užsakymą
+      responses:
+        '200':
+          description: Užsakymas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Orders]
+      operationId: updateOrder
+      summary: Atnaujinti užsakymą (būsena, staliukas, pastaba, sudėtis)
+      description: |
+        - `items` galima praleisti – tada sudėtis nekeičiama.
+        - Sudėtį keisti galima tik kol užsakymas `PENDING`, kitaip – 422.
+        - `SERVED` arba `CANCELLED` užsakymo būsenos keisti nebegalima – 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateOrderRequest' }
+            example:
+              tableNumber: 6
+              customerName: Tomas
+              note: Be svogūnų
+              status: ACCEPTED
+      responses:
+        '200':
+          description: Atnaujintas užsakymas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Orders]
+      operationId: deleteOrder
+      summary: Ištrinti užsakymą
+      responses:
+        '204': { description: Užsakymas ištrintas }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /restaurants/{restaurantId}/orders/{orderId}/items:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+      - $ref: '#/components/parameters/orderId'
+    get:
+      tags: [Orders]
+      operationId: listOrderItems
+      summary: Gauti visus konkretaus užsakymo punktus (hierarchinis metodas)
+      responses:
+        '200':
+          description: Užsakymo punktų sąrašas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OrderItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    restaurantId:
+      name: restaurantId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, example: 1 }
+    menuItemId:
+      name: menuItemId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, example: 1 }
+    orderId:
+      name: orderId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, example: 1 }
+
+  headers:
+    Location:
+      description: Sukurto resurso URI
+      schema: { type: string, format: uri }
+
+  responses:
+    BadRequest:
+      description: Neteisingai suformuota užklausa (blogas JSON, netinkami tipai ar kelio parametras)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-11-13T12:00:00Z'
+            status: 400
+            error: Bad Request
+            message: 'Malformed request body: request must be valid JSON with correct value types'
+            path: /api/restaurants
+    NotFound:
+      description: Resursas nerastas
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-11-13T12:00:00Z'
+            status: 404
+            error: Not Found
+            message: Restaurant with id 999 was not found
+            path: /api/restaurants/999
+    UnsupportedMediaType:
+      description: Netinkamas Content-Type
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unprocessable:
+      description: Validacijos klaida
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-11-13T12:00:00Z'
+            status: 422
+            error: Unprocessable Entity
+            message: Validation failed
+            path: /api/restaurants
+            errors:
+              - { field: name, message: must not be blank }
+
+  schemas:
+    Error:
+      type: object
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer }
+        error: { type: string }
+        message: { type: string }
+        path: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    RestaurantRequest:
+      type: object
+      additionalProperties: false
+      required: [name, address]
+      properties:
+        name: { type: string, maxLength: 100, example: Smuklė Senamiestis }
+        description: { type: string, maxLength: 1000, nullable: true }
+        address: { type: string, maxLength: 200, example: 'Vilniaus g. 34, Kaunas' }
+        phone: { type: string, maxLength: 30, pattern: '^\+?[0-9 ()-]{5,30}$', nullable: true, example: '+370 612 34567' }
+        email: { type: string, format: email, maxLength: 100, nullable: true, example: senamiestis@smukle.lt }
+        openingHours: { type: string, maxLength: 200, nullable: true, example: 'I–V 11:00–22:00' }
+    Restaurant:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64, readOnly: true, example: 1 }
+        - $ref: '#/components/schemas/RestaurantRequest'
+
+    MenuCategory:
+      type: string
+      enum: [APPETIZER, SOUP, SALAD, MAIN, DESSERT, DRINK]
+    MenuItemRequest:
+      type: object
+      additionalProperties: false
+      required: [name, price, category]
+      properties:
+        name: { type: string, maxLength: 100, example: Cepelinai su mėsa }
+        description: { type: string, maxLength: 1000, nullable: true }
+        price: { type: number, minimum: 0.01, maximum: 9999.99, multipleOf: 0.01, example: 9.50 }
+        category: { $ref: '#/components/schemas/MenuCategory' }
+        available: { type: boolean, default: true, description: 'false – patiekalas pažymėtas kaip neprieinamas' }
+    MenuItem:
+      type: object
+      properties:
+        id: { type: integer, format: int64, example: 1 }
+        restaurantId: { type: integer, format: int64, example: 1 }
+        name: { type: string, example: Cepelinai su mėsa }
+        description: { type: string, nullable: true }
+        price: { type: number, example: 9.50 }
+        category: { $ref: '#/components/schemas/MenuCategory' }
+        available: { type: boolean }
+
+    OrderStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, PREPARING, READY, SERVED, CANCELLED]
+    OrderItemRequest:
+      type: object
+      additionalProperties: false
+      required: [menuItemId, quantity]
+      properties:
+        menuItemId: { type: integer, format: int64, example: 1 }
+        quantity: { type: integer, minimum: 1, maximum: 50, example: 2 }
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        tableNumber: { type: integer, minimum: 1, maximum: 999, nullable: true, example: 6 }
+        customerName: { type: string, maxLength: 100, nullable: true }
+        note: { type: string, maxLength: 500, nullable: true, description: 'Pastaba (alergijos, pageidavimai)' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/OrderItemRequest' }
+    UpdateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        tableNumber: { type: integer, minimum: 1, maximum: 999, nullable: true }
+        customerName: { type: string, maxLength: 100, nullable: true }
+        note: { type: string, maxLength: 500, nullable: true }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          nullable: true
+          description: Praleidus – sudėtis nekeičiama
+          items: { $ref: '#/components/schemas/OrderItemRequest' }
+    OrderItem:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        menuItemId: { type: integer, format: int64 }
+        name: { type: string, example: Cepelinai su mėsa }
+        unitPrice: { type: number, example: 9.50 }
+        quantity: { type: integer, example: 2 }
+        lineTotal: { type: number, example: 19.00 }
+    Order:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        restaurantId: { type: integer, format: int64 }
+        tableNumber: { type: integer, nullable: true }
+        customerName: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderItem' }
+        total: { type: number, example: 24.00 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
