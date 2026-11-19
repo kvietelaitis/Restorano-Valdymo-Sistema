@@ -56,6 +56,7 @@ public final class OrderDtos {
     public record OrderResponse(
             Long id,
             Long restaurantId,
+            Long customerId,
             Integer tableNumber,
             String customerName,
             String note,
@@ -66,7 +67,8 @@ public final class OrderDtos {
             OffsetDateTime updatedAt
     ) {
         public static OrderResponse from(Order o) {
-            return new OrderResponse(o.getId(), o.getRestaurant().getId(), o.getTableNumber(), o.getCustomerName(),
+            return new OrderResponse(o.getId(), o.getRestaurant().getId(),
+                    o.getCustomer() == null ? null : o.getCustomer().getId(), o.getTableNumber(), o.getCustomerName(),
                     o.getNote(), o.getStatus(), o.getItems().stream().map(OrderItemResponse::from).toList(),
                     o.getTotal(), o.getCreatedAt(), o.getUpdatedAt());
         }

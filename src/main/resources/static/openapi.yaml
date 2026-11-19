@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Restorano užsakymų sistema – REST API
-  version: 1.0.0
+  version: 2.0.0
   description: |
     REST API restoranų tinklo valdymui. Kiekvienas `Restaurant` – atskira tinklo vieta (filialas)
     su savo adresu, darbo laiku, meniu ir užsakymais.
@@ -10,17 +10,38 @@ info:
     - `Restoranas` → `Meniu punktas` (`/restaurants/{restaurantId}/menu-items`)
     - `Restoranas` → `Užsakymas` → `Užsakymo punktai` (`/restaurants/{restaurantId}/orders/{orderId}/items`)
 
+    ## Autentifikacija ir autorizacija (JWT)
+
+    1. `POST /auth/login` grąžina `accessToken` (JWT, HS256, galioja 15 min.) ir `refreshToken` (7 d.).
+    2. Saugomiems metodams siųsti antraštę `Authorization: Bearer <accessToken>` (Swagger UI – mygtukas **Authorize**).
+    3. Pasibaigus `accessToken` – `POST /auth/refresh` (senas `refreshToken` anuliuojamas – rotacija).
+    4. `POST /auth/logout` anuliuoja `refreshToken`.
+
+    Naudotojo rolė saugoma žetono viduje, `role` lauke (`sub` – naudotojo id):
+    ```json
+    { "iss": "restoranas-api", "sub": "2", "role": "CLIENT", "email": "jonas@pastas.lt", "name": "Jonas", "iat": 1795079240, "exp": 1795080140, "jti": "…" }
+    ```
+
+    | Rolė | Teisės |
+    |---|---|
+    | Svečias (be žetono) | Peržiūrėti restoranus ir meniu, pateikti užsakymą |
+    | `CLIENT` | + matyti **tik savo** užsakymus, redaguoti / atšaukti savo užsakymą, kol jis `PENDING` |
+    | `ADMIN` | Viskas: valdyti restoranus, meniu, visus užsakymus ir jų būsenas |
+
     Atsako kodai:
     - **200** – sėkminga užklausa, **201** – resursas sukurtas (su `Location` antrašte), **204** – resursas ištrintas
     - **400** – neteisingai suformuotas JSON / neteisingi reikšmių tipai / neteisingas kelio parametras
+    - **401** – nėra žetono, jis neteisingas ar pasibaigęs; neteisingi prisijungimo duomenys
+    - **403** – rolė neturi teisės atlikti veiksmo (arba užsakymas priklauso kitam naudotojui)
     - **404** – resursas nerastas (arba nepriklauso nurodytam restoranui)
+    - **409** – el. paštas jau užregistruotas
     - **415** – `Content-Type` ne `application/json`
     - **422** – JSON teisingas, bet reikšmės nepraeina validacijos / verslo taisyklių
-# Autentifikacija bus įgyvendinta 2 laboratoriniame darbe – kol kas visi metodai vieši.
-security: []
 servers:
   - url: http://localhost:8080/api
 tags:
+  - name: Auth
+    description: Registracija, prisijungimas, žetonų atnaujinimas
   - name: Restaurants
     description: Restoranų tinklo vietos
   - name: Menu items
@@ -29,10 +50,122 @@ tags:
     description: Konkretaus restorano užsakymai
 
 paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Registruotis (sukuriamas naudotojas su role CLIENT)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+            example: { email: tomas@pastas.lt, password: Slaptas123!, name: Tomas }
+      responses:
+        '201':
+          description: Naudotojas užregistruotas
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: El. paštas jau užregistruotas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Prisijungti – gauti access ir refresh žetonus
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            examples:
+              admin: { summary: Administratorius, value: { email: admin@smukle.lt, password: Admin123! } }
+              client: { summary: Klientas, value: { email: jonas@pastas.lt, password: Jonas123! } }
+      responses:
+        '200':
+          description: Prisijungta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshToken
+      summary: Atnaujinti žetonus (refresh token rotacija)
+      description: Grąžina naują žetonų porą; panaudotas `refreshToken` anuliuojamas ir antrą kartą nebetinka.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Nauji žetonai
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Atsijungti (anuliuoti refresh žetoną)
+      description: |
+        Anuliuoja `refreshToken`. Jau išduotas `accessToken` lieka galioti iki savo galiojimo pabaigos (iki 15 min.),
+        todėl klientas jį turi ištrinti. Metodas idempotentiškas.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: Atsijungta }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: me
+      summary: Prisijungusio naudotojo informacija
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Naudotojas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /restaurants:
     get:
       tags: [Restaurants]
       operationId: listRestaurants
+      security: []
       summary: Gauti visas tinklo vietas
       responses:
         '200':
@@ -45,6 +178,7 @@ paths:
     post:
       tags: [Restaurants]
       operationId: createRestaurant
+      security: [{ bearerAuth: [] }]
       summary: Pridėti naują tinklo vietą
       requestBody:
         required: true
@@ -67,6 +201,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Restaurant' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
@@ -76,6 +212,7 @@ paths:
     get:
       tags: [Restaurants]
       operationId: getRestaurant
+      security: []
       summary: Gauti restoraną
       responses:
         '200':
@@ -88,6 +225,7 @@ paths:
     put:
       tags: [Restaurants]
       operationId: updateRestaurant
+      security: [{ bearerAuth: [] }]
       summary: Atnaujinti restoraną (pilnas pakeitimas)
       requestBody:
         required: true
@@ -101,16 +239,21 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Restaurant' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
     delete:
       tags: [Restaurants]
       operationId: deleteRestaurant
+      security: [{ bearerAuth: [] }]
       summary: Ištrinti restoraną (kartu ištrinami jo meniu punktai ir užsakymai)
       responses:
         '204': { description: Restoranas ištrintas }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /restaurants/{restaurantId}/menu-items:
@@ -119,6 +262,7 @@ paths:
     get:
       tags: [Menu items]
       operationId: listMenuItems
+      security: []
       summary: Gauti visus restorano meniu punktus
       parameters:
         - name: category
@@ -139,6 +283,7 @@ paths:
     post:
       tags: [Menu items]
       operationId: createMenuItem
+      security: [{ bearerAuth: [] }]
       summary: Pridėti meniu punktą
       requestBody:
         required: true
@@ -160,6 +305,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MenuItem' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -171,6 +318,7 @@ paths:
     get:
       tags: [Menu items]
       operationId: getMenuItem
+      security: []
       summary: Gauti meniu punktą
       responses:
         '200':
@@ -183,6 +331,7 @@ paths:
     put:
       tags: [Menu items]
       operationId: updateMenuItem
+      security: [{ bearerAuth: [] }]
       summary: Atnaujinti meniu punktą (kaina, aprašymas, kategorija, prieinamumas)
       requestBody:
         required: true
@@ -196,17 +345,22 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MenuItem' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
     delete:
       tags: [Menu items]
       operationId: deleteMenuItem
+      security: [{ bearerAuth: [] }]
       summary: Pašalinti meniu punktą
       description: Esamuose užsakymuose patiekalo pavadinimas ir kaina išlieka (jie nukopijuojami užsakymo metu).
       responses:
         '204': { description: Meniu punktas ištrintas }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /restaurants/{restaurantId}/orders:
@@ -215,7 +369,9 @@ paths:
     get:
       tags: [Orders]
       operationId: listOrders
+      security: [{ bearerAuth: [] }]
       summary: Gauti visus restorano užsakymus
+      description: '`ADMIN` mato visus užsakymus, `CLIENT` – tik savo.'
       parameters:
         - name: status
           in: query
@@ -231,12 +387,17 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Orders]
       operationId: createOrder
+      security: [{}, { bearerAuth: [] }]
       summary: Pateikti užsakymą
       description: |
+        Gali pateikti svečias (be žetono) arba prisijungęs klientas – tada užsakymas susiejamas su jo paskyra
+        (`customerId`), o `customerName` paimamas iš paskyros.
         Naujas užsakymas visada gauna būseną `PENDING`. Patiekalo pavadinimas ir kaina
         nukopijuojami iš meniu. Meniu punktas turi priklausyti tam pačiam restoranui ir būti prieinamas, kitaip – 422.
       requestBody:
@@ -260,6 +421,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -271,7 +433,9 @@ paths:
     get:
       tags: [Orders]
       operationId: getOrder
+      security: [{ bearerAuth: [] }]
       summary: Gauti užsakymą
+      description: '`CLIENT` gali gauti tik savo užsakymą (kitaip – 403).'
       responses:
         '200':
           description: Užsakymas
@@ -279,12 +443,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Orders]
       operationId: updateOrder
+      security: [{ bearerAuth: [] }]
       summary: Atnaujinti užsakymą (būsena, staliukas, pastaba, sudėtis)
       description: |
+        - `ADMIN` gali keisti bet kurį užsakymą ir būseną.
+        - `CLIENT` gali keisti tik savo užsakymą ir tik kol jis `PENDING`; būseną gali nustatyti tik į
+          `CANCELLED` (atšaukti) – kitos būsenos → 403, jau priimto užsakymo atšaukti nebegalima → 422.
         - `items` galima praleisti – tada sudėtis nekeičiama.
         - Sudėtį keisti galima tik kol užsakymas `PENDING`, kitaip – 422.
         - `SERVED` arba `CANCELLED` užsakymo būsenos keisti nebegalima – 422.
@@ -305,16 +475,21 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
     delete:
       tags: [Orders]
       operationId: deleteOrder
-      summary: Ištrinti užsakymą
+      security: [{ bearerAuth: [] }]
+      summary: Ištrinti užsakymą (tik ADMIN)
       responses:
         '204': { description: Užsakymas ištrintas }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /restaurants/{restaurantId}/orders/{orderId}/items:
@@ -324,6 +499,7 @@ paths:
     get:
       tags: [Orders]
       operationId: listOrderItems
+      security: [{ bearerAuth: [] }]
       summary: Gauti visus konkretaus užsakymo punktus (hierarchinis metodas)
       responses:
         '200':
@@ -334,9 +510,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/OrderItem' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`accessToken` iš `POST /auth/login`. Rolė saugoma žetono `role` lauke.'
+
   parameters:
     restaurantId:
       name: restaurantId
@@ -360,6 +545,31 @@ components:
       schema: { type: string, format: uri }
 
   responses:
+    Unauthorized:
+      description: Nėra žetono, jis neteisingas / pasibaigęs, arba neteisingi prisijungimo duomenys
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-11-19T12:00:00Z'
+            status: 401
+            error: Unauthorized
+            message: "Authentication required: send 'Authorization: Bearer <access token>'"
+            path: /api/restaurants
+    Forbidden:
+      description: Rolė neturi teisės atlikti šio veiksmo
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-11-19T12:00:00Z'
+            status: 403
+            error: Forbidden
+            message: You do not have permission to perform this action
+            path: /api/restaurants
     BadRequest:
       description: Neteisingai suformuota užklausa (blogas JSON, netinkami tipai ar kelio parametras)
       content:
@@ -402,6 +612,46 @@ components:
               - { field: name, message: must not be blank }
 
   schemas:
+    Role:
+      type: string
+      enum: [CLIENT, ADMIN]
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, name]
+      properties:
+        email: { type: string, format: email, maxLength: 100 }
+        password: { type: string, format: password, minLength: 8, maxLength: 72 }
+        name: { type: string, maxLength: 100 }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64, example: 2 }
+        email: { type: string, format: email, example: jonas@pastas.lt }
+        name: { type: string, example: Jonas }
+        role: { $ref: '#/components/schemas/Role' }
+        createdAt: { type: string, format: date-time }
+    TokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string, description: 'JWT (HS256); claims: iss, sub, role, email, name, iat, exp, jti' }
+        refreshToken: { type: string, description: Neskaidrus atsitiktinis žetonas (serveryje saugoma tik jo SHA-256 maiša) }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: integer, description: accessToken galiojimas sekundėmis, example: 900 }
+        user: { $ref: '#/components/schemas/User' }
     Error:
       type: object
       required: [timestamp, status, error, message, path]
@@ -515,6 +765,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         restaurantId: { type: integer, format: int64 }
+        customerId: { type: integer, format: int64, nullable: true, description: 'Kliento id; null – svečio užsakymas' }
         tableNumber: { type: integer, nullable: true }
         customerName: { type: string, nullable: true }
         note: { type: string, nullable: true }

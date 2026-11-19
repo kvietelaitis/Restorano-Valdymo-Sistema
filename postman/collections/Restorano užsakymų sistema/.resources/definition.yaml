@@ -1,7 +1,14 @@
 $kind: collection
-description: Visi API metodai + klaidų scenarijai. Paleisti visą kolekciją (Run collection) iš eilės.
+description: "Visi API metodai, autentifikacija (JWT) ir klaidų scenarijai. Paleisti visą kolekciją (Run collection) iš eilės – pirmas aplankas prisijungia ir išsaugo žetonus."
 variables:
-  baseUrl: http://localhost:8080/api
+  baseUrl: "http://localhost:8080/api"
+  adminToken: ""
+  adminRefresh: ""
+  clientToken: ""
+  clientRefresh: ""
+  usedRefresh: ""
+  newClientEmail: ""
   restaurantId: ""
   menuItemId: ""
   orderId: ""
+  clientOrderId: ""

@@ -19,6 +19,7 @@ import java.util.List;
  * Maps errors to consistent JSON responses:
  * <ul>
  *   <li>400 – the request body cannot be parsed (invalid JSON, wrong types) or a bad path parameter</li>
+ *   <li>401 – missing / invalid credentials, 403 – not allowed, 409 – conflict</li>
  *   <li>404 – resource not found</li>
  *   <li>422 – body is well-formed JSON but its values fail validation / business rules</li>
  * </ul>
@@ -29,6 +30,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> notFound(NotFoundException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, List.of());
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorResponse> unauthorized(UnauthorizedException ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header("WWW-Authenticate", "Bearer")
+                .body(body(HttpStatus.UNAUTHORIZED, ex.getMessage(), req, List.of()));
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> forbidden(ForbiddenException ex, HttpServletRequest req) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), req, List.of());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> conflict(ConflictException ex, HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), req,
+                List.of(new ErrorResponse.FieldError(ex.getField(), ex.getMessage())));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
@@ -72,8 +90,12 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, HttpServletRequest req,
                                                 List<ErrorResponse.FieldError> errors) {
-        ErrorResponse body = new ErrorResponse(OffsetDateTime.now(), status.value(), status.getReasonPhrase(),
+        return ResponseEntity.status(status).body(body(status, message, req, errors));
+    }
+
+    private static ErrorResponse body(HttpStatus status, String message, HttpServletRequest req,
+                                      List<ErrorResponse.FieldError> errors) {
+        return new ErrorResponse(OffsetDateTime.now(), status.value(), status.getReasonPhrase(),
                 message, req.getRequestURI(), errors);
-        return ResponseEntity.status(status).body(body);
     }
 }

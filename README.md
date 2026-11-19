@@ -1,11 +1,12 @@
 # Restorano užsakymų sistema – REST API
 
-T120B165 Saityno taikomųjų programų projektavimas, 1 laboratorinis darbas.
+T120B165 Saityno taikomųjų programų projektavimas, 1–2 laboratoriniai darbai
+(REST API + autentifikacija ir autorizacija su JWT).
 
 Sistema skirta restoranų tinklui: kiekvienas `Restaurant` įrašas yra atskira tinklo vieta (filialas) su savo
 adresu, darbo laiku, meniu (kainos ir prieinamumas gali skirtis) ir užsakymais.
 
-**Technologijos:** Java 21 · Spring Boot 3.5 · Spring Data JPA · PostgreSQL 17 · OpenAPI 3 (Swagger UI)
+**Technologijos:** Java 21 · Spring Boot 3.5 · Spring Data JPA · Spring Security (OAuth2 Resource Server, JWT) · PostgreSQL 17 · OpenAPI 3 (Swagger UI)
 
 ## Duomenų modelis
 
@@ -13,13 +14,16 @@ adresu, darbo laiku, meniu (kainos ir prieinamumas gali skirtis) ir užsakymais.
 Restaurant 1 ──── * MenuItem
      1
      └──── * Order 1 ──── * OrderItem  (menuItemId, pavadinimas ir kaina nukopijuojami užsakymo metu)
+               *
+               └──── 0..1 User (customer; null – svečio užsakymas)   User 1 ──── * RefreshToken
 ```
 
 | Resursas | Laukai |
 |---|---|
 | **Restaurant** | `id`, `name`*, `description`, `address`*, `phone`, `email`, `openingHours` |
 | **MenuItem** | `id`, `restaurantId`, `name`*, `description`, `price`*, `category`* (`APPETIZER`, `SOUP`, `SALAD`, `MAIN`, `DESSERT`, `DRINK`), `available` |
-| **Order** | `id`, `restaurantId`, `tableNumber`, `customerName`, `note`, `status` (`PENDING` → `ACCEPTED` → `PREPARING` → `READY` → `SERVED` / `CANCELLED`), `items`*, `total`, `createdAt`, `updatedAt` |
+| **User** | `id`, `email`*, `name`*, `role` (`CLIENT`, `ADMIN`), `createdAt` (slaptažodis saugomas BCrypt maiša) |
+| **Order** | `id`, `restaurantId`, `customerId`, `tableNumber`, `customerName`, `note`, `status` (`PENDING` → `ACCEPTED` → `PREPARING` → `READY` → `SERVED` / `CANCELLED`), `items`*, `total`, `createdAt`, `updatedAt` |
 
 \* – privalomas laukas
 
@@ -48,12 +52,61 @@ Bazinis adresas: `http://localhost:8080/api`
 
 Visi atsakymai – `application/json`. `POST` grąžina `Location` antraštę.
 
+## Autentifikacija ir autorizacija (2 lab.)
+
+Naudojami **JWT** žetonai (Spring Security OAuth2 Resource Server, Nimbus JOSE + JWT, HS256 parašas).
+
+| Metodas | Kelias | Aprašymas | Kodas |
+|---|---|---|---|
+| POST | `/auth/register` | Registracija (visada role `CLIENT`) | 201 |
+| POST | `/auth/login` | Prisijungimas → `accessToken` + `refreshToken` | 200 |
+| POST | `/auth/refresh` | Nauja žetonų pora; senas `refreshToken` anuliuojamas (rotacija) | 200 |
+| POST | `/auth/logout` | Atsijungimas – `refreshToken` anuliuojamas | 204 |
+| GET | `/auth/me` | Prisijungusio naudotojo duomenys | 200 |
+
+Saugomiems metodams siunčiama antraštė `Authorization: Bearer <accessToken>`.
+
+- **accessToken** – JWT, galioja 15 min. **Naudotojo rolė saugoma žetono viduje** (`role` laukas), `sub` – naudotojo id:
+  ```json
+  { "iss": "restoranas-api", "sub": "2", "role": "CLIENT", "email": "jonas@pastas.lt", "name": "Jonas",
+    "iat": 1795079240, "exp": 1795080140, "jti": "ecdb8ea3-…" }
+  ```
+  Serveris tikrina parašą, galiojimą (`exp`), išdavėją (`iss`) ir ar `role` yra žinoma rolė. Iš `role` sudaroma
+  Spring Security teisė `ROLE_CLIENT` / `ROLE_ADMIN`.
+- **refreshToken** – atsitiktinė 256 bitų reikšmė, galioja 7 d. DB saugoma tik jos SHA-256 maiša; kiekvienas
+  panaudojimas ją anuliuoja (rotacija), `logout` taip pat ją anuliuoja.
+
+### Rolės ir teisės
+
+| Veiksmas | Svečias | `CLIENT` | `ADMIN` |
+|---|:-:|:-:|:-:|
+| Peržiūrėti restoranus ir meniu (GET) | ✅ | ✅ | ✅ |
+| Kurti / keisti / trinti restoranus ir meniu punktus | 401 | 403 | ✅ |
+| Pateikti užsakymą (POST) | ✅ | ✅ (susiejamas su paskyra) | ✅ |
+| Matyti užsakymų sąrašą / užsakymą / jo punktus | 401 | tik savo (svetimas → 403) | visi |
+| Keisti užsakymą (PUT) | 401 | tik savo, kol `PENDING`; būsena tik → `CANCELLED` | ✅ |
+| Ištrinti užsakymą | 401 | 403 | ✅ |
+
+Rolių taisyklės aprašytos `SecurityConfig`, savininko taisyklės (klientas mato tik savo užsakymus) – `OrderService`.
+
+### Demonstracinės paskyros
+
+| El. paštas | Slaptažodis | Rolė |
+|---|---|---|
+| `admin@smukle.lt` | `Admin123!` | `ADMIN` |
+| `jonas@pastas.lt` | `Jonas123!` | `CLIENT` (užsakymas #1) |
+| `ona@pastas.lt` | `Ona12345!` | `CLIENT` (užsakymas #3) |
+| `ruta@pastas.lt` | `Ruta1234!` | `CLIENT` (užsakymas #7) |
+
 ### Klaidų kodai
 
 | Kodas | Kada |
 |---|---|
 | **400** | Neteisingas JSON, netinkamas reikšmės tipas (pvz. `"price": "brangu"`), nežinoma enum reikšmė, nežinomas laukas, blogas kelio parametras (`/restaurants/abc`) |
+| **401** | Nėra žetono, jis neteisingas, suklastotas ar pasibaigęs; neteisingas el. paštas / slaptažodis; netinkamas `refreshToken` (antraštė `WWW-Authenticate: Bearer`) |
+| **403** | Rolė neturi teisės (pvz. `CLIENT` kuria restoraną) arba užsakymas priklauso kitam naudotojui |
 | **404** | Resursas nerastas arba nepriklauso nurodytam restoranui (pvz. `/restaurants/2/orders/1`) |
+| **409** | Registruojantis – el. paštas jau užimtas |
 | **415** | `Content-Type` ne `application/json` |
 | **422** | JSON teisingas, bet reikšmės neteisingos: tuščias privalomas laukas, neigiama kaina, tuščias užsakymas, meniu punktas iš kito restorano ar neprieinamas, bandoma keisti ne `PENDING` užsakymo sudėtį, keisti `SERVED`/`CANCELLED` užsakymo būseną |
 
@@ -73,7 +126,8 @@ Klaidos formatas:
 ## OpenAPI specifikacija
 
 - Failas: [`src/main/resources/static/openapi.yaml`](src/main/resources/static/openapi.yaml)
-- Swagger UI (paleidus programą): <http://localhost:8080/swagger-ui.html>
+- Swagger UI (paleidus programą): <http://localhost:8080/swagger-ui.html> – prisijungus per `POST /auth/login`,
+  `accessToken` įklijuoti paspaudus **Authorize**.
 
 ## Paleidimas
 
@@ -96,18 +150,29 @@ docker compose up -d db
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
 ```
 
-DB prisijungimą galima keisti aplinkos kintamaisiais `DB_URL`, `DB_USER`, `DB_PASSWORD`, prievadą – `PORT`.
+Aplinkos kintamieji:
+
+| Kintamasis | Numatyta | Paskirtis |
+|---|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | `localhost:5432/restoranas` | DB prisijungimas |
+| `PORT` | `8080` | Serverio prievadas |
+| `JWT_SECRET` | kūrimo raktas | JWT pasirašymo raktas (≥ 32 simboliai) – **produkcijoje būtina pakeisti** |
+| `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` | `15m` / `7d` | Žetonų galiojimas |
 
 Paleidus tuščią DB automatiškai užpildoma demonstraciniais duomenimis: tinklas „Smuklė“ su 3 vietomis (Kaunas – Senamiestis, Kaunas – Laisvės al., Klaipėda), 15 meniu punktų, 7 užsakymai
-(išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
+ir 4 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
 
 ## Demonstracija (Postman)
 
-Kolekcija: [`postman/restoranas.postman_collection.json`](postman/restoranas.postman_collection.json) – importuoti į Postman ir
-paleisti **Run collection**. Kolekcija turi du aplankus:
+Kolekcija: [`postman/restoranas.postman_collection.json`](postman/restoranas.postman_collection.json) (ta pati kolekcija
+Postman sinchronizuojamu formatu – `postman/collections/`) – importuoti į Postman ir paleisti **Run collection** iš eilės:
 
+0. **Autentifikacija** – registracija, prisijungimas (admin ir klientas, žetonai išsaugomi kolekcijos kintamuosiuose),
+   patikrinama, kad rolė yra žetono viduje, `/auth/me`, refresh rotacija.
 1. **API metodai** – visi metodai iš eilės: sukuria restoraną → meniu punktą → užsakymą, juos skaito, atnaujina ir ištrina (201, 200, 204).
-2. **Klaidų scenarijai** – 404, 400, 415, 422 atvejai.
+2. **Kliento užsakymai** – klientas pateikia, mato tik savo, redaguoja ir atšaukia užsakymą; svetimas užsakymas → 403.
+3. **Autorizacijos klaidos** – 401 (be žetono, suklastotas žetonas, blogas slaptažodis, refresh po logout), 403, 409.
+4. **Klaidų scenarijai** – 404, 400, 415, 422 atvejai.
 
 Kiekviena užklausa turi testus (atsako kodas, `Content-Type`, turinys). Kolekciją galima kartoti daug kartų – ji pati sutvarko savo duomenis.
 

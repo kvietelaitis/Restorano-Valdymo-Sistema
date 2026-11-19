@@ -2,6 +2,7 @@ package lt.ktu.restoranas.order;
 
 import jakarta.persistence.*;
 import lt.ktu.restoranas.restaurant.Restaurant;
+import lt.ktu.restoranas.user.User;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -19,6 +20,11 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "restaurant_id", nullable = false)
     private Restaurant restaurant;
+
+    /** Registered client who placed the order; null for guest orders. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
+    private User customer;
 
     @Column(name = "table_number")
     private Integer tableNumber;
@@ -73,6 +79,8 @@ public class Order {
     public Long getId() { return id; }
     public Restaurant getRestaurant() { return restaurant; }
     public void setRestaurant(Restaurant restaurant) { this.restaurant = restaurant; }
+    public User getCustomer() { return customer; }
+    public void setCustomer(User customer) { this.customer = customer; }
     public Integer getTableNumber() { return tableNumber; }
     public void setTableNumber(Integer tableNumber) { this.tableNumber = tableNumber; }
     public String getCustomerName() { return customerName; }

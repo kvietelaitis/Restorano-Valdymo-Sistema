@@ -1,0 +1,48 @@
+$kind: collection
+description: Visi API metodai, autentifikacija (JWT) ir klaidų scenarijai. Paleisti visą kolekciją (Run collection) iš eilės – pirmas aplankas prisijungia ir išsaugo žetonus.
+variables:
+  - key: baseUrl
+    value: http://localhost:8080/api
+    disabled: false
+    secret: false
+  - key: adminToken
+    secret: true
+    disabled: false
+  - key: adminRefresh
+    value: ""
+    disabled: false
+    secret: false
+  - key: clientToken
+    secret: true
+    disabled: false
+  - key: clientRefresh
+    value: ""
+    disabled: false
+    secret: false
+  - key: usedRefresh
+    value: ""
+    disabled: false
+    secret: false
+  - key: newClientEmail
+    value: ""
+    disabled: false
+    secret: false
+  - key: restaurantId
+    value: ""
+    disabled: false
+    secret: false
+  - key: menuItemId
+    value: ""
+    disabled: false
+    secret: false
+  - key: orderId
+    value: ""
+    disabled: false
+    secret: false
+  - key: clientOrderId
+    value: ""
+    disabled: false
+    secret: false
+  - key: bearer_token_01t0
+    secret: true
+    disabled: false

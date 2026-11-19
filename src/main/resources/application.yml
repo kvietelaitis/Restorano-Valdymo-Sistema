@@ -25,9 +25,16 @@ spring:
 
 app:
   seed: true
+  jwt:
+    # HMAC-SHA256 key (>= 32 chars). Override with the JWT_SECRET environment variable outside of local development.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    issuer: restoranas-api
+    access-ttl: ${JWT_ACCESS_TTL:15m}
+    refresh-ttl: ${JWT_REFRESH_TTL:7d}
 
 # Swagger UI shows the hand-written OpenAPI spec (src/main/resources/static/openapi.yaml)
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
     url: /openapi.yaml
+    persist-authorization: true

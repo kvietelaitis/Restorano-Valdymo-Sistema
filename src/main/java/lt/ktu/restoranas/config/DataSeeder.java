@@ -9,10 +9,14 @@ import lt.ktu.restoranas.order.OrderRepository;
 import lt.ktu.restoranas.order.OrderStatus;
 import lt.ktu.restoranas.restaurant.Restaurant;
 import lt.ktu.restoranas.restaurant.RestaurantRepository;
+import lt.ktu.restoranas.user.Role;
+import lt.ktu.restoranas.user.User;
+import lt.ktu.restoranas.user.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,19 +34,35 @@ public class DataSeeder implements CommandLineRunner {
     private final RestaurantRepository restaurants;
     private final MenuItemRepository menuItems;
     private final OrderRepository orders;
+    private final UserRepository users;
+    private final PasswordEncoder passwordEncoder;
 
-    public DataSeeder(RestaurantRepository restaurants, MenuItemRepository menuItems, OrderRepository orders) {
+    public DataSeeder(RestaurantRepository restaurants, MenuItemRepository menuItems, OrderRepository orders,
+                      UserRepository users, PasswordEncoder passwordEncoder) {
         this.restaurants = restaurants;
         this.menuItems = menuItems;
         this.orders = orders;
+        this.users = users;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     @Transactional
     public void run(String... args) {
+        if (users.count() == 0) {
+            // Demo accounts (passwords are listed in README.md)
+            user("admin@smukle.lt", "Administratorius", "Admin123!", Role.ADMIN);
+            user("jonas@pastas.lt", "Jonas", "Jonas123!", Role.CLIENT);
+            user("ona@pastas.lt", "Ona", "Ona12345!", Role.CLIENT);
+            user("ruta@pastas.lt", "Rūta", "Ruta1234!", Role.CLIENT);
+            log.info("Seeded demo users: {}", users.count());
+        }
         if (restaurants.count() > 0) {
             return;
         }
+        User jonas = users.findByEmailIgnoreCase("jonas@pastas.lt").orElse(null);
+        User ona = users.findByEmailIgnoreCase("ona@pastas.lt").orElse(null);
+        User ruta = users.findByEmailIgnoreCase("ruta@pastas.lt").orElse(null);
 
         // One restaurant chain ("Smuklė"), each record is a separate location with its own menu and orders.
         Restaurant senamiestis = restaurant("Smuklė Senamiestis",
@@ -79,19 +99,19 @@ public class DataSeeder implements CommandLineRunner {
         MenuItem rukyta = item(klaipeda, "Karštai rūkyta žuvis", "Vietinė žuvis su ruginės duonos skrebučiais.", "11.80", MenuCategory.MAIN, true);
         item(klaipeda, "Šakotis su ledais", "Tradicinis šakotis ir vaniliniai ledai.", "4.20", MenuCategory.DESSERT, true);
 
-        order(senamiestis, 4, "Jonas", "Be grietinės", OrderStatus.PREPARING, 50,
+        order(senamiestis, jonas, 4, "Jonas", "Be grietinės", OrderStatus.PREPARING, 50,
                 line(cepelinai, 2), line(gira, 2));
-        order(senamiestis, 7, null, "Alergija riešutams", OrderStatus.PENDING, 5,
+        order(senamiestis, null, 7, null, "Alergija riešutams", OrderStatus.PENDING, 5,
                 line(saltibarsciai, 1), line(kepta, 1), line(sakotis, 1));
-        order(senamiestis, 2, "Ona", null, OrderStatus.SERVED, 180,
+        order(senamiestis, ona, 2, "Ona", null, OrderStatus.SERVED, 180,
                 line(cepelinai, 1), line(sakotis, 2));
-        order(laisves, 1, "Mantas", "Terasoje", OrderStatus.ACCEPTED, 15,
+        order(laisves, null, 1, "Mantas", "Terasoje", OrderStatus.ACCEPTED, 15,
                 line(cepelinaiL, 1), line(giraL, 1));
-        order(laisves, null, "Eglė", "Išsinešimui", OrderStatus.READY, 25,
+        order(laisves, null, null, "Eglė", "Išsinešimui", OrderStatus.READY, 25,
                 line(silke, 1), line(saltibarsciaiL, 2));
-        order(klaipeda, 3, null, null, OrderStatus.CANCELLED, 300,
+        order(klaipeda, null, 3, null, null, OrderStatus.CANCELLED, 300,
                 line(rukyta, 1));
-        order(klaipeda, 5, "Rūta", "Prie lango", OrderStatus.PENDING, 2,
+        order(klaipeda, ruta, 5, "Rūta", "Prie lango", OrderStatus.PENDING, 2,
                 line(zuviene, 2), line(cepelinaiK, 2));
 
         log.info("Seeded demo data: {} restaurants, {} menu items, {} orders",
@@ -126,12 +146,22 @@ public class DataSeeder implements CommandLineRunner {
         return new OrderItem(m.getId(), m.getName(), m.getPrice(), quantity);
     }
 
-    private void order(Restaurant r, Integer table, String customer, String note, OrderStatus status,
+    private void user(String email, String name, String password, Role role) {
+        User u = new User();
+        u.setEmail(email);
+        u.setName(name);
+        u.setPasswordHash(passwordEncoder.encode(password));
+        u.setRole(role);
+        users.save(u);
+    }
+
+    private void order(Restaurant r, User customer, Integer table, String customerName, String note, OrderStatus status,
                        int minutesAgo, OrderItem... lines) {
         Order o = new Order();
         o.setRestaurant(r);
+        o.setCustomer(customer);
         o.setTableNumber(table);
-        o.setCustomerName(customer);
+        o.setCustomerName(customerName);
         o.setNote(note);
         o.setStatus(status);
         o.setCreatedAt(OffsetDateTime.now().minusMinutes(minutesAgo));

@@ -6,6 +6,9 @@ localResources:
   specs:
     - ../src/main/resources/static/openapi.yaml
 
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
 cloudResources:
   collections:
     ../postman/collections/Restorano užsakymų sistema: 0a9622e8-4d2e-4679-8059-2de3fc0607ff
+    ../postman/collections/Restorano užsakymų sistema Copy: ab3d0235-c340-47cd-9406-2cf5f2931790

@@ -24,6 +24,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/restoranas
       DB_USER: restoranas
       DB_PASSWORD: restoranas
+      JWT_SECRET: ${JWT_SECRET:-docker-demo-secret-change-me-0123456789}
     ports:
       - "8080:8080"
 
