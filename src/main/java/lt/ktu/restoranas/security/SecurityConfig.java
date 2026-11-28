@@ -26,6 +26,7 @@ import java.util.Arrays;
 
 import static lt.ktu.restoranas.user.Role.ADMIN;
 import static lt.ktu.restoranas.user.Role.CLIENT;
+import static lt.ktu.restoranas.user.Role.WAITER;
 
 /**
  * Stateless JWT security. Role-level rules are declared here; ownership rules
@@ -37,6 +38,7 @@ public class SecurityConfig {
 
     private static final String RESTAURANTS = "/api/restaurants/**";
     private static final String ORDERS = "/api/restaurants/*/orders/**";
+    private static final String TABLES = "/api/restaurants/*/tables/**";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonSecurityErrorHandler errors) throws Exception {
@@ -55,9 +57,14 @@ public class SecurityConfig {
                         // Orders: guests and clients can submit; reading/editing needs a login
                         // (clients are limited to their own orders in OrderService); deleting is admin-only
                         .requestMatchers(HttpMethod.POST, ORDERS).permitAll()
-                        .requestMatchers(HttpMethod.GET, ORDERS).hasAnyRole(CLIENT.name(), ADMIN.name())
-                        .requestMatchers(HttpMethod.PUT, ORDERS).hasAnyRole(CLIENT.name(), ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, ORDERS).hasAnyRole(CLIENT.name(), WAITER.name(), ADMIN.name())
+                        .requestMatchers(HttpMethod.PUT, ORDERS).hasAnyRole(CLIENT.name(), WAITER.name(), ADMIN.name())
                         .requestMatchers(HttpMethod.DELETE, ORDERS).hasRole(ADMIN.name())
+                        // Tables: staff can view them (waiters only their restaurant – TableService), only admins change them
+                        .requestMatchers(HttpMethod.GET, TABLES).hasAnyRole(WAITER.name(), ADMIN.name())
+                        .requestMatchers(TABLES).hasRole(ADMIN.name())
+                        // Resolving a table's QR code is public (guest's phone)
+                        .requestMatchers(HttpMethod.GET, "/api/qr/*").permitAll()
                         // Restaurants and menu: everyone can read, only admins can change
                         .requestMatchers(HttpMethod.GET, RESTAURANTS).permitAll()
                         .requestMatchers(RESTAURANTS).hasRole(ADMIN.name())

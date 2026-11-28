@@ -4,3 +4,6 @@ target/
 .vscode/
 .DS_Store
 newman/
+.env
+frontend/node_modules/
+frontend/dist/

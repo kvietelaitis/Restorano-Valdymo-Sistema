@@ -1,29 +1,38 @@
-# Restorano užsakymų sistema – REST API
+# Restorano užsakymų sistema
 
-T120B165 Saityno taikomųjų programų projektavimas, 1–2 laboratoriniai darbai
-(REST API + autentifikacija ir autorizacija su JWT).
+T120B165 Saityno taikomųjų programų projektavimas, 1–3 laboratoriniai darbai:
+REST API, autentifikacija ir autorizacija su JWT, naudotojo sąsaja (React) ir diegimas debesyje.
 
 Sistema skirta restoranų tinklui: kiekvienas `Restaurant` įrašas yra atskira tinklo vieta (filialas) su savo
 adresu, darbo laiku, meniu (kainos ir prieinamumas gali skirtis) ir užsakymais.
 
-**Technologijos:** Java 21 · Spring Boot 3.5 · Spring Data JPA · Spring Security (OAuth2 Resource Server, JWT) · PostgreSQL 17 · OpenAPI 3 (Swagger UI)
+**Technologijos:**
+- Serveris: Java 21 · Spring Boot 3.5 · Spring Data JPA · Spring Security (OAuth2 Resource Server, JWT) · PostgreSQL 17 · OpenAPI 3 (Swagger UI)
+- Naudotojo sąsaja: React 19 · Vite · React Router · Tailwind CSS 4 · Lucide (SVG ikonos) · Google Fonts (Fraunces, Inter)
+- Diegimas: Docker Compose · Caddy (statiniai failai, reverse proxy, automatinis HTTPS)
+
+```
+Naršyklė ──HTTPS──> Caddy ──┬── /            React SPA (frontend/dist)
+                            └── /api/*  ──HTTP──> Spring Boot API ──> PostgreSQL
+```
 
 ## Duomenų modelis
 
 ```
 Restaurant 1 ──── * MenuItem
-     1
+     1 ├──── * DiningTable (staliukas, QR kodas) 1 ──── * Order
      └──── * Order 1 ──── * OrderItem  (menuItemId, pavadinimas ir kaina nukopijuojami užsakymo metu)
-               *
-               └──── 0..1 User (customer; null – svečio užsakymas)   User 1 ──── * RefreshToken
+               * ──── 0..1 User (customer – klientas; createdBy – padavėjas)
+User * ──── 0..1 Restaurant (WAITER darbo vieta)      User 1 ──── * RefreshToken
 ```
 
 | Resursas | Laukai |
 |---|---|
 | **Restaurant** | `id`, `name`*, `description`, `address`*, `phone`, `email`, `openingHours` |
 | **MenuItem** | `id`, `restaurantId`, `name`*, `description`, `price`*, `category`* (`APPETIZER`, `SOUP`, `SALAD`, `MAIN`, `DESSERT`, `DRINK`), `available` |
-| **User** | `id`, `email`*, `name`*, `role` (`CLIENT`, `ADMIN`), `createdAt` (slaptažodis saugomas BCrypt maiša) |
-| **Order** | `id`, `restaurantId`, `customerId`, `tableNumber`, `customerName`, `note`, `status` (`PENDING` → `ACCEPTED` → `PREPARING` → `READY` → `SERVED` / `CANCELLED`), `items`*, `total`, `createdAt`, `updatedAt` |
+| **DiningTable** | `id`, `restaurantId`, `number`* (unikalus vietoje), `seats`*, `zone` (Salė, Terasa…), `posX` / `posY` (centras salės plane, ‰ pločio / aukščio), `shape` (`ROUND` / `SQUARE` / `RECT`), `rotation` (0 / 90), `qrToken` (QR kodo žetonas) |
+| **User** | `id`, `email`*, `name`*, `role` (`CLIENT`, `WAITER`, `ADMIN`), `restaurantId` (padavėjo darbo vieta), `createdAt` (slaptažodis saugomas BCrypt maiša) |
+| **Order** | `id`, `restaurantId`, `customerId`, `tableId`, `tableNumber`, `source` (`QR` / `STAFF` / `ONLINE`), `createdByName`, `customerName`, `note`, `status` (`PENDING` → `ACCEPTED` → `PREPARING` → `READY` → `SERVED` / `CANCELLED`), `items`*, `total`, `createdAt`, `updatedAt` |
 
 \* – privalomas laukas
 
@@ -49,6 +58,18 @@ Bazinis adresas: `http://localhost:8080/api`
 | 14 | PUT | `/restaurants/{restaurantId}/orders/{orderId}` | Keisti būseną, staliuką, pastabą, sudėtį | 200 |
 | 15 | DELETE | `/restaurants/{restaurantId}/orders/{orderId}` | Ištrinti užsakymą | 204 |
 | + | GET | `/restaurants/{restaurantId}/orders/{orderId}/items` | **Visi konkretaus užsakymo punktai** | 200 |
+| + | GET | `/restaurants/{restaurantId}/tables` | Visi restorano staliukai | 200 |
+| + | GET | `/restaurants/{restaurantId}/tables/{tableId}` | Staliukas | 200 |
+| + | POST | `/restaurants/{restaurantId}/tables` | Pridėti staliuką (sugeneruojamas QR žetonas) | 201 |
+| + | PUT | `/restaurants/{restaurantId}/tables/{tableId}` | Atnaujinti staliuką | 200 |
+| + | DELETE | `/restaurants/{restaurantId}/tables/{tableId}` | Ištrinti staliuką | 204 |
+| + | PUT | `/restaurants/{restaurantId}/tables/layout` | Išsaugoti salės planą – kelių staliukų padėtis vienu kartu (atominė operacija) | 200 |
+| + | GET | `/restaurants/{restaurantId}/tables/{tableId}/orders` | **Visi konkretaus staliuko užsakymai** | 200 |
+| + | GET | `/qr/{token}` | QR kodas → restoranas ir staliukas (viešas) | 200 |
+
+**Užsakymo šaltinis** (`source`) nustatomas serveryje: `STAFF` – įvedė padavėjas ar administratorius (`createdByName`),
+`QR` – svečias nuskenavo staliuko QR kodą (užsakyme siunčiamas `qrToken`, staliukas nustatomas pagal jį),
+`ONLINE` – pateikta svetainėje be QR kodo. Nurodytas staliukas turi egzistuoti (kitaip 422).
 
 Visi atsakymai – `application/json`. `POST` grąžina `Location` antraštę.
 
@@ -78,16 +99,19 @@ Saugomiems metodams siunčiama antraštė `Authorization: Bearer <accessToken>`.
 
 ### Rolės ir teisės
 
-| Veiksmas | Svečias | `CLIENT` | `ADMIN` |
-|---|:-:|:-:|:-:|
-| Peržiūrėti restoranus ir meniu (GET) | ✅ | ✅ | ✅ |
-| Kurti / keisti / trinti restoranus ir meniu punktus | 401 | 403 | ✅ |
-| Pateikti užsakymą (POST) | ✅ | ✅ (susiejamas su paskyra) | ✅ |
-| Matyti užsakymų sąrašą / užsakymą / jo punktus | 401 | tik savo (svetimas → 403) | visi |
-| Keisti užsakymą (PUT) | 401 | tik savo, kol `PENDING`; būsena tik → `CANCELLED` | ✅ |
-| Ištrinti užsakymą | 401 | 403 | ✅ |
+| Veiksmas | Svečias | `CLIENT` | `WAITER` (savo vietoje) | `ADMIN` |
+|---|:-:|:-:|:-:|:-:|
+| Peržiūrėti restoranus ir meniu (GET) | ✅ | ✅ | ✅ | ✅ |
+| Kurti / keisti / trinti restoranus ir meniu punktus | 401 | 403 | 403 | ✅ |
+| Matyti staliukus ir jų užsakymus | 401 | 403 | ✅ (kita vieta → 403) | ✅ |
+| Kurti / keisti / trinti staliukus | 401 | 403 | 403 | ✅ |
+| Pateikti užsakymą (POST) | ✅ (`ONLINE` / `QR`) | ✅ (susiejamas su paskyra) | ✅ (`STAFF`) | ✅ (`STAFF`) |
+| Matyti užsakymų sąrašą / užsakymą / jo punktus | 401 | tik savo (svetimas → 403) | visi savo vietos | visi |
+| Keisti užsakymą (PUT) | 401 | tik savo, kol `PENDING`; būsena tik → `CANCELLED` | ✅ (būsena, staliukas) | ✅ |
+| Ištrinti užsakymą | 401 | 403 | 403 | ✅ |
 
-Rolių taisyklės aprašytos `SecurityConfig`, savininko taisyklės (klientas mato tik savo užsakymus) – `OrderService`.
+Rolių taisyklės aprašytos `SecurityConfig`, savininko ir darbo vietos taisyklės – `OrderService`, `TableService`
+(padavėjo darbo vieta saugoma žetone, `restaurantId` lauke).
 
 ### Demonstracinės paskyros
 
@@ -97,6 +121,9 @@ Rolių taisyklės aprašytos `SecurityConfig`, savininko taisyklės (klientas ma
 | `jonas@pastas.lt` | `Jonas123!` | `CLIENT` (užsakymas #1) |
 | `ona@pastas.lt` | `Ona12345!` | `CLIENT` (užsakymas #3) |
 | `ruta@pastas.lt` | `Ruta1234!` | `CLIENT` (užsakymas #7) |
+| `egle@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Senamiestis |
+| `mantas@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Laisvės alėja |
+| `lina@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Klaipėda |
 
 ### Klaidų kodai
 
@@ -106,9 +133,9 @@ Rolių taisyklės aprašytos `SecurityConfig`, savininko taisyklės (klientas ma
 | **401** | Nėra žetono, jis neteisingas, suklastotas ar pasibaigęs; neteisingas el. paštas / slaptažodis; netinkamas `refreshToken` (antraštė `WWW-Authenticate: Bearer`) |
 | **403** | Rolė neturi teisės (pvz. `CLIENT` kuria restoraną) arba užsakymas priklauso kitam naudotojui |
 | **404** | Resursas nerastas arba nepriklauso nurodytam restoranui (pvz. `/restaurants/2/orders/1`) |
-| **409** | Registruojantis – el. paštas jau užimtas |
+| **409** | Registruojantis – el. paštas jau užimtas; staliukas tokiu numeriu toje vietoje jau yra |
 | **415** | `Content-Type` ne `application/json` |
-| **422** | JSON teisingas, bet reikšmės neteisingos: tuščias privalomas laukas, neigiama kaina, tuščias užsakymas, meniu punktas iš kito restorano ar neprieinamas, bandoma keisti ne `PENDING` užsakymo sudėtį, keisti `SERVED`/`CANCELLED` užsakymo būseną |
+| **422** | JSON teisingas, bet reikšmės neteisingos: tuščias privalomas laukas, neigiama kaina, tuščias užsakymas, meniu punktas iš kito restorano ar neprieinamas, bandoma keisti ne `PENDING` užsakymo sudėtį, keisti `SERVED`/`CANCELLED` užsakymo būseną, nurodytas neegzistuojantis staliukas, kitos vietos QR kodas |
 
 Klaidos formatas:
 
@@ -122,6 +149,88 @@ Klaidos formatas:
   "errors": [{ "field": "name", "message": "must not be blank" }]
 }
 ```
+
+## Naudotojo sąsaja (3 lab.)
+
+Kodas – [`frontend/`](frontend). Kuriant sąsaja pasiekiama per `http://localhost:5173`, `/api` užklausos peradresuojamos į `:8080`.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=h2   # API (arba docker compose up)
+cd frontend && npm install && npm run dev               # UI
+```
+
+### Wireframe'ai
+
+Kiekvienas langas pateiktas desktop (≥ 768 px) ir mobile (< 768 px) variantais – [`docs/wireframes/`](docs/wireframes):
+
+| | |
+|---|---|
+| [1. Pradžia – vietos pasirinkimas](docs/wireframes/01-pradzia.svg) | [2. Vietos meniu](docs/wireframes/02-meniu.svg) |
+| [3. Krepšelis, užsakymo forma, patvirtinimo modalas](docs/wireframes/03-krepselis.svg) | [4. Prisijungimas ir registracija](docs/wireframes/04-prisijungimas.svg) |
+| [5. Mano užsakymai](docs/wireframes/05-mano-uzsakymai.svg) | [6. Administravimas](docs/wireframes/06-administravimas.svg) |
+| [7. Salės planas ir staliukai (padavėjas / administratorius)](docs/wireframes/07-staliukai.svg) | |
+
+![Pradžios wireframe](docs/wireframes/01-pradzia.svg)
+
+### Naudojimo scenarijai
+
+1. **Pirmiausia pasirenkama vieta.** Pirmą kartą atėjus klausiama „Kurioje vietoje valgysite?“; pasirinkimas
+   įsimenamas, toliau rodomas tos vietos meniu, o vieta keičiama header'io mygtuku (modalinis langas).
+2. **Svečias prie staliuko** nuskenuoja QR kodą (`/qr/{token}`) → atsidaro tos vietos meniu su juosta
+   „Jūs prie 5 staliuko“, krepšelyje staliukas jau nustatytas. Užsakymas pažymimas `QR`.
+3. **Padavėjas** prisijungia ir mato savo vietos **salės planą** – staliukai išdėstyti taip, kaip stovi restorane
+   (forma, kėdės pagal vietų skaičių, zonos, įėjimas, medinių grindų fonas). Kiekvienas staliukas nuspalvintas pagal
+   būseną (laisvas / užimtas / naujas užsakymas / paruošta nešti) ir rodo aktyvių užsakymų skaičių bei sumą.
+   Mobiliame galima perjungti į „Sąrašą“.
+   Paspaudus staliuką – jo užsakymai su ženkleliais „QR kodas“ / „Padavėjas: Eglė“ / „Internetu“, būsenos keitimas,
+   užsakymo įvedimas (`STAFF`) ir staliuko QR kodas (PNG atsisiuntimas, atidarymas).
+4. **Administratorius** mato tą patį bet kurioje vietoje ir papildomai valdo staliukus, meniu ir vietas.
+   „Keisti išdėstymą“ įjungia redagavimo režimą: atsiranda 2,5 % tinklelis, staliukai **tempiami pele ar pirštu**
+   (arba pažymimi ir stumdomi rodyklėmis, `Shift` – didesnis žingsnis, `R` – pasukti), persidengiantys staliukai
+   pažymimi raudonai; „Išsaugoti“ siunčia visą planą vienu `PUT /tables/layout`, „Atšaukti“ – grąžina.
+
+### Langai
+
+| Kelias | Kas mato | Paskirtis |
+|---|---|---|
+| `/` | visi | Vietos pasirinkimas (jei vieta jau pasirinkta – nukreipia į jos meniu; `/?keisti` – rodo visada) |
+| `/qr/:token` | visi | Staliuko QR kodo nuoroda → įsimenamas staliukas, atidaromas vietos meniu |
+| `/vietos/:id` | visi | Vietos informacija, meniu pagal kategorijas, krepšelis, užsakymo pateikimas |
+| `/apie` | visi | Apie restoraną |
+| `/prisijungti`, `/registracija` | svečias | Prisijungimas (su demo paskyrų mygtukais), registracija |
+| `/mano-uzsakymai` | `CLIENT` | Aktyvūs užsakymai su eigos juosta (atsinaujina kas 15 s), istorija, atšaukimas |
+| `/admin` | `WAITER`, `ADMIN` | **Staliukai** (salės planas / sąrašas, staliukų tempimas – tik admin, staliuko užsakymai, užsakymo įvedimas, QR kodas), užsakymai (filtrai, būsenos); administratoriui – ir vietos pasirinkimas, meniu, vietos informacija, staliukų / vietų kūrimas ir trynimas |
+
+![Vietos pasirinkimas](docs/screenshots/pick-location.png)
+
+| Meniu nuskenavus QR kodą | Krepšelis – staliukas iš QR kodo |
+|---|---|
+| ![QR meniu](docs/screenshots/qr-menu.png) | ![QR krepšelis](docs/screenshots/qr-cart.png) |
+| **Padavėjo salės planas** | **Administratorius tempia staliukus** |
+| ![Salės planas](docs/screenshots/floor-plan.png) | ![Išdėstymo redagavimas](docs/screenshots/floor-plan-edit.png) |
+| **Staliuko užsakymai ir QR kodas** | |
+| ![Staliukas](docs/screenshots/table-dialog.png) | |
+| **Padavėjas įveda užsakymą** | **Mobilus vaizdas ir hamburger meniu** |
+| ![Užsakymo įvedimas](docs/screenshots/staff-order-form.png) | ![Mobile](docs/screenshots/mobile-nav.png) |
+
+### Kaip įgyvendinti reikalavimai
+
+| Reikalavimas | Įgyvendinimas |
+|---|---|
+| Wireframe'ai | `docs/wireframes/*.svg` – 6 langai, desktop + mobile |
+| Responsive (≥ 1 breakpoint) | Pagrindinis lūžis `md` = **768 px** (meniu, tinklelis), papildomai `sm` 640 px ir `lg` 1024 px (krepšelio kortelė → apatinė juosta) |
+| Paveikslėlių prisitaikymas | `img { max-width: 100%; height: auto }` (`src/index.css`); hero ir patiekalų iliustracijos mažėja kartu su konteineriu |
+| Skirtingos Header / Content / Footer sritys | Header – šviesus, permatomas, „sticky“, nuorodos – tamsios „pill“ formos; Content – popieriaus fonas, baltos kortelės, terakotos nuorodos; Footer – tamsus medžio rudas fonas, kreminės nuorodos su terakotos pabraukimu, didžiosiomis raidėmis antraštės |
+| Įvedimo sąsaja, skirtingi input tipai | `email`, `password` (su rodymo mygtuku), `text`, `number`, `tel`, `textarea`, `select`, `checkbox`, `radio` (užsakymo tipas) – formos: užsakymas, registracija, prisijungimas, patiekalas, vieta |
+| Transitions / animacijos | Puslapio elementų `fade-up`, modalų ir šoninio skydelio įslydimas, hamburger meniu išsiskleidimas, krepšelio skaičiaus „bump“, užsakymo eigos juostos pildymas, hover / focus perėjimai, toast pranešimai; gerbiamas `prefers-reduced-motion` |
+| Responsive meniu | ≥ 768 px – horizontalūs punktai; < 768 px – hamburger su animuotu išskleidimu (`aria-expanded`) |
+| Vektorinės ikonos | [Lucide](https://lucide.dev) SVG ikonos; logotipas ir iliustracijos – SVG |
+| Kitoks šriftas | Google Fonts: *Fraunces* (antraštės), *Inter* (tekstas) |
+| Modalinis langas | Vietos pasirinkimas, staliuko užsakymai su QR kodu, padavėjo užsakymo įvedimas, patiekalo informacija ir kiekis, užsakymo patvirtinimas (nr., būsena, sudėtis, suma), krepšelio iš kitos vietos pakeitimas, užsakymo atšaukimas, patiekalo / vietos kūrimas ir redagavimas, trynimo patvirtinimai. Native `<dialog>` – fokusas, `Esc` |
+| Spalvos | Šilta paletė: popierius `#f7f3ec`, tamsus medis `#2b211a`, terakota `#a4492a`, alyvuogė `#5c6838` |
+| Tinklelis | Visi puslapiai – vienas konteineris (`max-w-6xl`, 16/24 px paraštės), 12 stulpelių tinklelis, vienoda tarpų skalė |
+| Matomumas ir pasiekiamumas | Semantinės žymos, `label` ↔ `input` susiejimas, `aria-*` klaidoms, „Pereiti prie turinio“ nuoroda, matomas `focus` žiedas, kontrastas ≥ WCAG AA |
+| Aiškios formos | Vienodas laukų išdėstymas (`Field`): etiketė, privalomumo žymė `*`, užuomina, serverio validacijos klaida po lauku |
 
 ## OpenAPI specifikacija
 
@@ -162,17 +271,43 @@ Aplinkos kintamieji:
 Paleidus tuščią DB automatiškai užpildoma demonstraciniais duomenimis: tinklas „Smuklė“ su 3 vietomis (Kaunas – Senamiestis, Kaunas – Laisvės al., Klaipėda), 15 meniu punktų, 7 užsakymai
 ir 4 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
 
+## Diegimas debesyje
+
+Produkcinė konfigūracija – [`docker-compose.prod.yml`](docker-compose.prod.yml): `db` (PostgreSQL) → `api` (Spring Boot) →
+`web` (Caddy su sukompiliuota React programa, [`deploy/Caddyfile`](deploy/Caddyfile)). Į internetą atidarytas tik Caddy (80/443).
+
+Bet kurioje debesų VM (AWS EC2, Azure VM, Google Compute Engine; pakanka 1 vCPU / 1–2 GB RAM, Ubuntu 24.04):
+
+```bash
+# 1. VM: atidaryti 22, 80, 443 prievadus (security group / firewall)
+# 2. Įdiegti Docker
+curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER && newgrp docker
+# 3. Kodas ir konfigūracija
+git clone https://github.com/kvietelaitis/Restorano-Valdymo-Sistema.git && cd Restorano-Valdymo-Sistema
+cp .env.example .env
+#   POSTGRES_PASSWORD, JWT_SECRET (openssl rand -base64 48)
+#   SITE_ADDRESS=<vm-ip-su-brūkšneliais>.sslip.io  -> automatinis HTTPS be domeno (pvz. 34-118-20-5.sslip.io)
+# 4. Paleisti
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Atnaujinimas: `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+
 ## Demonstracija (Postman)
 
 Kolekcija: [`postman/restoranas.postman_collection.json`](postman/restoranas.postman_collection.json) (ta pati kolekcija
 Postman sinchronizuojamu formatu – `postman/collections/`) – importuoti į Postman ir paleisti **Run collection** iš eilės:
 
-0. **Autentifikacija** – registracija, prisijungimas (admin ir klientas, žetonai išsaugomi kolekcijos kintamuosiuose),
+0. **Autentifikacija** – registracija, prisijungimas (admin, klientas ir padavėjas, žetonai išsaugomi kolekcijos kintamuosiuose),
    patikrinama, kad rolė yra žetono viduje, `/auth/me`, refresh rotacija.
-1. **API metodai** – visi metodai iš eilės: sukuria restoraną → meniu punktą → užsakymą, juos skaito, atnaujina ir ištrina (201, 200, 204).
+1. **API metodai** – visi metodai iš eilės: sukuria restoraną → meniu punktą → staliuką → užsakymą, juos skaito, atnaujina ir ištrina (201, 200, 204).
 2. **Kliento užsakymai** – klientas pateikia, mato tik savo, redaguoja ir atšaukia užsakymą; svetimas užsakymas → 403.
-3. **Autorizacijos klaidos** – 401 (be žetono, suklastotas žetonas, blogas slaptažodis, refresh po logout), 403, 409.
-4. **Klaidų scenarijai** – 404, 400, 415, 422 atvejai.
+3. **Staliukai, QR ir padavėjai** – padavėjas mato savo vietos staliukus ir visus užsakymus, įveda užsakymą (`STAFF`),
+   keičia būseną ir staliuką; svečias nuskaito QR ir užsako (`QR`); kitos vietos duomenys → 403, blogas QR → 404 / 422,
+   neegzistuojantis staliukas → 422, pasikartojantis numeris → 409; salės plano išsaugojimas (padavėjui → 403,
+   svetimas staliukas / padėtis už plano ribų / bloga kryptis → 422).
+4. **Autorizacijos klaidos** – 401 (be žetono, suklastotas žetonas, blogas slaptažodis, refresh po logout), 403, 409.
+5. **Klaidų scenarijai** – 404, 400, 415, 422 atvejai.
 
 Kiekviena užklausa turi testus (atsako kodas, `Content-Type`, turinys). Kolekciją galima kartoti daug kartų – ji pati sutvarko savo duomenis.
 

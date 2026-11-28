@@ -21,4 +21,4 @@ scripts:
       pm.test("Returns access + refresh token", () => { pm.expect(b.accessToken).to.be.a("string"); pm.expect(b.refreshToken).to.be.a("string"); pm.expect(b.tokenType).to.eql("Bearer"); });
       pm.test("New refresh token issued", () => pm.expect(b.refreshToken).to.not.eql(pm.collectionVariables.get("usedRefresh")));
     language: text/javascript
-order: 6000
+order: 7000

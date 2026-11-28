@@ -6,9 +6,14 @@ import lt.ktu.restoranas.menu.MenuItemRepository;
 import lt.ktu.restoranas.order.Order;
 import lt.ktu.restoranas.order.OrderItem;
 import lt.ktu.restoranas.order.OrderRepository;
+import lt.ktu.restoranas.order.OrderSource;
 import lt.ktu.restoranas.order.OrderStatus;
 import lt.ktu.restoranas.restaurant.Restaurant;
 import lt.ktu.restoranas.restaurant.RestaurantRepository;
+import lt.ktu.restoranas.table.DiningTable;
+import lt.ktu.restoranas.table.DiningTableRepository;
+import lt.ktu.restoranas.table.TableService;
+import lt.ktu.restoranas.table.TableShape;
 import lt.ktu.restoranas.user.Role;
 import lt.ktu.restoranas.user.User;
 import lt.ktu.restoranas.user.UserRepository;
@@ -36,9 +41,11 @@ public class DataSeeder implements CommandLineRunner {
     private final OrderRepository orders;
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final DiningTableRepository tables;
 
     public DataSeeder(RestaurantRepository restaurants, MenuItemRepository menuItems, OrderRepository orders,
-                      UserRepository users, PasswordEncoder passwordEncoder) {
+                      UserRepository users, PasswordEncoder passwordEncoder, DiningTableRepository tables) {
+        this.tables = tables;
         this.restaurants = restaurants;
         this.menuItems = menuItems;
         this.orders = orders;
@@ -49,22 +56,10 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        if (users.count() == 0) {
-            // Demo accounts (passwords are listed in README.md)
-            user("admin@smukle.lt", "Administratorius", "Admin123!", Role.ADMIN);
-            user("jonas@pastas.lt", "Jonas", "Jonas123!", Role.CLIENT);
-            user("ona@pastas.lt", "Ona", "Ona12345!", Role.CLIENT);
-            user("ruta@pastas.lt", "Rūta", "Ruta1234!", Role.CLIENT);
-            log.info("Seeded demo users: {}", users.count());
+        if (users.count() > 0 || restaurants.count() > 0) {
+            return; // only seed an empty database
         }
-        if (restaurants.count() > 0) {
-            return;
-        }
-        User jonas = users.findByEmailIgnoreCase("jonas@pastas.lt").orElse(null);
-        User ona = users.findByEmailIgnoreCase("ona@pastas.lt").orElse(null);
-        User ruta = users.findByEmailIgnoreCase("ruta@pastas.lt").orElse(null);
-
-        // One restaurant chain ("Smuklė"), each record is a separate location with its own menu and orders.
+        // One restaurant chain ("Smuklė"), each record is a separate location with its own menu, tables and orders.
         Restaurant senamiestis = restaurant("Smuklė Senamiestis",
                 "Pirmoji tinklo vieta Kauno senamiestyje, jauki salė rūsyje.",
                 "Vilniaus g. 34, Kaunas", "+370 612 34567", "senamiestis@smukle.lt",
@@ -77,6 +72,41 @@ public class DataSeeder implements CommandLineRunner {
                 "Tinklo vieta Klaipėdos senamiestyje, meniu papildytas žuvies patiekalais.",
                 "Tiltų g. 12, Klaipėda", "+370 655 11223", "klaipeda@smukle.lt",
                 "II–VII 12:00–22:00, I nedirba");
+
+        // Floor plans: centre of each table in thousandths of the plan's width / height
+        table(senamiestis, 1, 4, "Salė", 130, 280, TableShape.SQUARE, 0);
+        table(senamiestis, 2, 4, "Salė", 300, 280, TableShape.SQUARE, 0);
+        table(senamiestis, 3, 6, "Salė", 500, 280, TableShape.RECT, 0);
+        table(senamiestis, 4, 4, "Salė", 130, 640, TableShape.ROUND, 0);
+        table(senamiestis, 5, 4, "Salė", 300, 640, TableShape.ROUND, 0);
+        table(senamiestis, 6, 6, "Salė", 500, 640, TableShape.RECT, 0);
+        table(senamiestis, 7, 8, "Rūsys", 770, 460, TableShape.RECT, 90);
+        table(senamiestis, 8, 8, "Rūsys", 900, 460, TableShape.RECT, 90);
+
+        for (int n = 1; n <= 6; n++) {
+            table(laisves, n, n % 2 == 0 ? 4 : 2, "Salė", 110 + ((n - 1) % 3) * 160, n <= 3 ? 270 : 640,
+                    TableShape.SQUARE, 0);
+        }
+        for (int n = 7; n <= 10; n++) {
+            table(laisves, n, n % 2 == 0 ? 4 : 2, "Terasa", n <= 8 ? 700 : 870, n % 2 == 1 ? 270 : 640,
+                    TableShape.ROUND, 0);
+        }
+
+        table(klaipeda, 1, 4, "Prie lango", 300, 170, TableShape.SQUARE, 0);
+        table(klaipeda, 2, 4, "Prie lango", 600, 170, TableShape.SQUARE, 0);
+        table(klaipeda, 3, 4, "Salė", 230, 520, TableShape.ROUND, 0);
+        table(klaipeda, 4, 4, "Salė", 480, 520, TableShape.ROUND, 0);
+        table(klaipeda, 5, 4, "Salė", 230, 790, TableShape.ROUND, 0);
+        table(klaipeda, 6, 6, "Salė", 740, 650, TableShape.RECT, 90);
+
+        // Demo accounts (passwords are listed in README.md)
+        user("admin@smukle.lt", "Administratorius", "Admin123!", Role.ADMIN, null);
+        User jonas = user("jonas@pastas.lt", "Jonas", "Jonas123!", Role.CLIENT, null);
+        User ona = user("ona@pastas.lt", "Ona", "Ona12345!", Role.CLIENT, null);
+        User ruta = user("ruta@pastas.lt", "Rūta", "Ruta1234!", Role.CLIENT, null);
+        User egle = user("egle@smukle.lt", "Eglė", "Padavejas1!", Role.WAITER, senamiestis);
+        User mantas = user("mantas@smukle.lt", "Mantas", "Padavejas1!", Role.WAITER, laisves);
+        User lina = user("lina@smukle.lt", "Lina", "Padavejas1!", Role.WAITER, klaipeda);
 
         // Kaunas, Senamiestis (menu item ids 1–6; #4 is unavailable)
         MenuItem cepelinai = item(senamiestis, "Cepelinai su mėsa", "Du didžkukuliai su spirgučių padažu ir grietine.", "9.50", MenuCategory.MAIN, true);
@@ -99,23 +129,29 @@ public class DataSeeder implements CommandLineRunner {
         MenuItem rukyta = item(klaipeda, "Karštai rūkyta žuvis", "Vietinė žuvis su ruginės duonos skrebučiais.", "11.80", MenuCategory.MAIN, true);
         item(klaipeda, "Šakotis su ledais", "Tradicinis šakotis ir vaniliniai ledai.", "4.20", MenuCategory.DESSERT, true);
 
-        order(senamiestis, jonas, 4, "Jonas", "Be grietinės", OrderStatus.PREPARING, 50,
+        order(senamiestis, jonas, OrderSource.QR, null, 4, "Jonas", "Be grietinės", OrderStatus.PREPARING, 50,
                 line(cepelinai, 2), line(gira, 2));
-        order(senamiestis, null, 7, null, "Alergija riešutams", OrderStatus.PENDING, 5,
+        order(senamiestis, null, OrderSource.STAFF, egle, 7, null, "Alergija riešutams", OrderStatus.PENDING, 5,
                 line(saltibarsciai, 1), line(kepta, 1), line(sakotis, 1));
-        order(senamiestis, ona, 2, "Ona", null, OrderStatus.SERVED, 180,
+        order(senamiestis, ona, OrderSource.QR, null, 2, "Ona", null, OrderStatus.SERVED, 180,
                 line(cepelinai, 1), line(sakotis, 2));
-        order(laisves, null, 1, "Mantas", "Terasoje", OrderStatus.ACCEPTED, 15,
+        order(laisves, null, OrderSource.STAFF, mantas, 1, null, "Terasoje", OrderStatus.ACCEPTED, 15,
                 line(cepelinaiL, 1), line(giraL, 1));
-        order(laisves, null, null, "Eglė", "Išsinešimui", OrderStatus.READY, 25,
+        order(laisves, null, OrderSource.ONLINE, null, null, "Eglė", "Išsinešimui", OrderStatus.READY, 25,
                 line(silke, 1), line(saltibarsciaiL, 2));
-        order(klaipeda, null, 3, null, null, OrderStatus.CANCELLED, 300,
+        order(klaipeda, null, OrderSource.STAFF, lina, 3, null, null, OrderStatus.CANCELLED, 300,
                 line(rukyta, 1));
-        order(klaipeda, ruta, 5, "Rūta", "Prie lango", OrderStatus.PENDING, 2,
+        order(klaipeda, ruta, OrderSource.QR, null, 5, "Rūta", "Prie lango", OrderStatus.PENDING, 2,
                 line(zuviene, 2), line(cepelinaiK, 2));
+        order(senamiestis, null, OrderSource.STAFF, egle, 1, null, null, OrderStatus.READY, 20,
+                line(cepelinai, 2), line(saltibarsciai, 2));
+        order(senamiestis, null, OrderSource.QR, null, 6, "Tomas", "Gimtadienis – su žvakute", OrderStatus.ACCEPTED, 8,
+                line(kepta, 2), line(sakotis, 1), line(gira, 3));
+        order(senamiestis, null, OrderSource.QR, null, 4, "Jonas", null, OrderStatus.PENDING, 1,
+                line(sakotis, 2));
 
-        log.info("Seeded demo data: {} restaurants, {} menu items, {} orders",
-                restaurants.count(), menuItems.count(), orders.count());
+        log.info("Seeded demo data: {} restaurants, {} tables, {} menu items, {} orders, {} users",
+                restaurants.count(), tables.count(), menuItems.count(), orders.count(), users.count());
     }
 
     private Restaurant restaurant(String name, String description, String address, String phone,
@@ -146,21 +182,38 @@ public class DataSeeder implements CommandLineRunner {
         return new OrderItem(m.getId(), m.getName(), m.getPrice(), quantity);
     }
 
-    private void user(String email, String name, String password, Role role) {
+    private User user(String email, String name, String password, Role role, Restaurant workplace) {
         User u = new User();
         u.setEmail(email);
         u.setName(name);
         u.setPasswordHash(passwordEncoder.encode(password));
         u.setRole(role);
-        users.save(u);
+        u.setWorkplace(workplace);
+        return users.save(u);
     }
 
-    private void order(Restaurant r, User customer, Integer table, String customerName, String note, OrderStatus status,
+    private void table(Restaurant r, int number, int seats, String zone, int x, int y, TableShape shape, int rotation) {
+        DiningTable t = new DiningTable();
+        t.setRestaurant(r);
+        t.setNumber(number);
+        t.setSeats(seats);
+        t.setZone(zone);
+        t.setPosX(x);
+        t.setPosY(y);
+        t.setShape(shape);
+        t.setRotation(rotation);
+        t.setQrToken(TableService.newToken());
+        tables.save(t);
+    }
+
+    private void order(Restaurant r, User customer, OrderSource source, User staff, Integer table, String customerName, String note, OrderStatus status,
                        int minutesAgo, OrderItem... lines) {
         Order o = new Order();
         o.setRestaurant(r);
         o.setCustomer(customer);
-        o.setTableNumber(table);
+        o.setSource(source);
+        o.setCreatedBy(staff);
+        o.assignTable(table == null ? null : tables.findByRestaurantIdAndNumber(r.getId(), table).orElseThrow());
         o.setCustomerName(customerName);
         o.setNote(note);
         o.setStatus(status);

@@ -4,6 +4,8 @@ import lt.ktu.restoranas.common.NotFoundException;
 import lt.ktu.restoranas.menu.MenuItemRepository;
 import lt.ktu.restoranas.order.OrderRepository;
 import lt.ktu.restoranas.restaurant.RestaurantDtos.RestaurantRequest;
+import lt.ktu.restoranas.table.DiningTableRepository;
+import lt.ktu.restoranas.user.UserRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +19,16 @@ public class RestaurantService {
     private final RestaurantRepository restaurants;
     private final MenuItemRepository menuItems;
     private final OrderRepository orders;
+    private final DiningTableRepository tables;
+    private final UserRepository users;
 
-    public RestaurantService(RestaurantRepository restaurants, MenuItemRepository menuItems, OrderRepository orders) {
+    public RestaurantService(RestaurantRepository restaurants, MenuItemRepository menuItems, OrderRepository orders,
+                             DiningTableRepository tables, UserRepository users) {
         this.restaurants = restaurants;
         this.menuItems = menuItems;
         this.orders = orders;
+        this.tables = tables;
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
@@ -46,11 +53,13 @@ public class RestaurantService {
         return r;
     }
 
-    /** Deleting a restaurant also deletes its orders and menu items. */
+    /** Deleting a restaurant also deletes its orders, tables and menu items; its waiters lose their workplace. */
     public void delete(Long id) {
         Restaurant r = get(id);
         orders.deleteAll(orders.findByRestaurantIdOrderByIdAsc(id));
+        tables.deleteAll(tables.findByRestaurantIdOrderByNumberAsc(id));
         menuItems.deleteAll(menuItems.findByRestaurantIdOrderByIdAsc(id));
+        users.clearWorkplace(id);
         restaurants.delete(r);
     }
 

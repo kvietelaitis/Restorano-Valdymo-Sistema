@@ -2,3 +2,6 @@ target/
 .git/
 postman/
 *.pdf
+frontend/node_modules/
+frontend/dist/
+.env

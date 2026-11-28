@@ -2,6 +2,7 @@ package lt.ktu.restoranas.order;
 
 import jakarta.persistence.*;
 import lt.ktu.restoranas.restaurant.Restaurant;
+import lt.ktu.restoranas.table.DiningTable;
 import lt.ktu.restoranas.user.User;
 
 import java.math.BigDecimal;
@@ -25,6 +26,20 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id")
     private User customer;
+
+    /** Table the order belongs to; null for takeaway. tableNumber is kept as a snapshot. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "dining_table_id")
+    private DiningTable diningTable;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private OrderSource source = OrderSource.ONLINE;
+
+    /** Staff member (waiter / admin) who entered the order; null otherwise. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id")
+    private User createdBy;
 
     @Column(name = "table_number")
     private Integer tableNumber;
@@ -79,6 +94,16 @@ public class Order {
     public Long getId() { return id; }
     public Restaurant getRestaurant() { return restaurant; }
     public void setRestaurant(Restaurant restaurant) { this.restaurant = restaurant; }
+    public DiningTable getDiningTable() { return diningTable; }
+    /** Sets the table and its number snapshot (null = takeaway). */
+    public void assignTable(DiningTable t) {
+        this.diningTable = t;
+        this.tableNumber = t == null ? null : t.getNumber();
+    }
+    public OrderSource getSource() { return source; }
+    public void setSource(OrderSource source) { this.source = source; }
+    public User getCreatedBy() { return createdBy; }
+    public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
     public User getCustomer() { return customer; }
     public void setCustomer(User customer) { this.customer = customer; }
     public Integer getTableNumber() { return tableNumber; }

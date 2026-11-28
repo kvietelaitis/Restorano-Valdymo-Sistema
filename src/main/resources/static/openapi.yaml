@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Restorano užsakymų sistema – REST API
-  version: 2.0.0
+  version: 3.0.0
   description: |
     REST API restoranų tinklo valdymui. Kiekvienas `Restaurant` – atskira tinklo vieta (filialas)
     su savo adresu, darbo laiku, meniu ir užsakymais.
@@ -9,6 +9,10 @@ info:
     Hierarchija:
     - `Restoranas` → `Meniu punktas` (`/restaurants/{restaurantId}/menu-items`)
     - `Restoranas` → `Užsakymas` → `Užsakymo punktai` (`/restaurants/{restaurantId}/orders/{orderId}/items`)
+    - `Restoranas` → `Staliukas` → `Staliuko užsakymai` (`/restaurants/{restaurantId}/tables/{tableId}/orders`)
+
+    Užsakymo šaltinis (`source`) nustatomas serveryje: `STAFF` – įvedė padavėjas / administratorius,
+    `QR` – svečias nuskenavo staliuko QR kodą (`qrToken`), `ONLINE` – pateikta svetainėje be QR kodo.
 
     ## Autentifikacija ir autorizacija (JWT)
 
@@ -19,13 +23,14 @@ info:
 
     Naudotojo rolė saugoma žetono viduje, `role` lauke (`sub` – naudotojo id):
     ```json
-    { "iss": "restoranas-api", "sub": "2", "role": "CLIENT", "email": "jonas@pastas.lt", "name": "Jonas", "iat": 1795079240, "exp": 1795080140, "jti": "…" }
+    { "iss": "restoranas-api", "sub": "5", "role": "WAITER", "restaurantId": 1, "email": "egle@smukle.lt", "name": "Eglė", "iat": 1795079240, "exp": 1795080140, "jti": "…" }
     ```
 
     | Rolė | Teisės |
     |---|---|
     | Svečias (be žetono) | Peržiūrėti restoranus ir meniu, pateikti užsakymą |
     | `CLIENT` | + matyti **tik savo** užsakymus, redaguoti / atšaukti savo užsakymą, kol jis `PENDING` |
+    | `WAITER` | Dirba **vienoje** vietoje (`restaurantId` žetone): mato jos staliukus ir visus užsakymus, įveda užsakymus, keičia būsenas, perkelia prie kito staliuko |
     | `ADMIN` | Viskas: valdyti restoranus, meniu, visus užsakymus ir jų būsenas |
 
     Atsako kodai:
@@ -48,6 +53,8 @@ tags:
     description: Konkretaus restorano meniu punktai
   - name: Orders
     description: Konkretaus restorano užsakymai
+  - name: Tables
+    description: Restorano staliukai ir jų QR kodai
 
 paths:
   /auth/register:
@@ -92,6 +99,7 @@ paths:
             schema: { $ref: '#/components/schemas/LoginRequest' }
             examples:
               admin: { summary: Administratorius, value: { email: admin@smukle.lt, password: Admin123! } }
+              waiter: { summary: Padavėja (Senamiestis), value: { email: egle@smukle.lt, password: Padavejas1! } }
               client: { summary: Klientas, value: { email: jonas@pastas.lt, password: Jonas123! } }
       responses:
         '200':
@@ -371,7 +379,7 @@ paths:
       operationId: listOrders
       security: [{ bearerAuth: [] }]
       summary: Gauti visus restorano užsakymus
-      description: '`ADMIN` mato visus užsakymus, `CLIENT` – tik savo.'
+      description: '`ADMIN` ir šio restorano `WAITER` mato visus užsakymus, `CLIENT` – tik savo, kito restorano padavėjas – 403.'
       parameters:
         - name: status
           in: query
@@ -396,8 +404,13 @@ paths:
       security: [{}, { bearerAuth: [] }]
       summary: Pateikti užsakymą
       description: |
-        Gali pateikti svečias (be žetono) arba prisijungęs klientas – tada užsakymas susiejamas su jo paskyra
-        (`customerId`), o `customerName` paimamas iš paskyros.
+        Gali pateikti svečias (be žetono), klientas (užsakymas susiejamas su paskyra – `customerId`),
+        padavėjas savo restorane arba administratorius.
+
+        - Padavėjas / administratorius → `source: STAFF`, `createdByName` – kas įvedė; padavėjas kitame restorane → 403.
+        - Su `qrToken` (iš staliuko QR kodo) → `source: QR`, staliukas nustatomas pagal kodą (`tableNumber` ignoruojamas);
+          kito restorano kodas → 422.
+        - Kitu atveju → `source: ONLINE`. `tableNumber` turi būti esamas šio restorano staliukas (kitaip 422), `null` – išsinešimui.
         Naujas užsakymas visada gauna būseną `PENDING`. Patiekalo pavadinimas ir kaina
         nukopijuojami iš meniu. Meniu punktas turi priklausyti tam pačiam restoranui ir būti prieinamas, kitaip – 422.
       requestBody:
@@ -405,13 +418,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateOrderRequest' }
-            example:
-              tableNumber: 6
-              customerName: Tomas
-              note: Be svogūnų
-              items:
-                - { menuItemId: 1, quantity: 2 }
-                - { menuItemId: 6, quantity: 1 }
+            examples:
+              table:
+                summary: Svetainėje, nurodant staliuką
+                value: { tableNumber: 6, customerName: Tomas, note: Be svogūnų, items: [{ menuItemId: 1, quantity: 2 }, { menuItemId: 6, quantity: 1 }] }
+              qr:
+                summary: Nuskenavus staliuko QR kodą
+                value: { qrToken: 3fad17eff68ef57ac7d5808c, items: [{ menuItemId: 2, quantity: 1 }] }
+              takeaway:
+                summary: Išsinešimui
+                value: { tableNumber: null, customerName: Eglė, items: [{ menuItemId: 3, quantity: 1 }] }
       responses:
         '201':
           description: Užsakymas sukurtas
@@ -422,6 +438,7 @@ paths:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -452,7 +469,8 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Atnaujinti užsakymą (būsena, staliukas, pastaba, sudėtis)
       description: |
-        - `ADMIN` gali keisti bet kurį užsakymą ir būseną.
+        - `ADMIN` ir šio restorano `WAITER` gali keisti užsakymą ir būseną; pakeitus `tableNumber`, užsakymas
+          priskiriamas kitam staliukui (jis turi egzistuoti, kitaip – 422).
         - `CLIENT` gali keisti tik savo užsakymą ir tik kol jis `PENDING`; būseną gali nustatyti tik į
           `CANCELLED` (atšaukti) – kitos būsenos → 403, jau priimto užsakymo atšaukti nebegalima → 422.
         - `items` galima praleisti – tada sudėtis nekeičiama.
@@ -514,6 +532,183 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /restaurants/{restaurantId}/tables:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+    get:
+      tags: [Tables]
+      operationId: listTables
+      summary: Gauti visus restorano staliukus (ADMIN, šio restorano WAITER)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Staliukų sąrašas (pagal numerį)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Table' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Tables]
+      operationId: createTable
+      summary: Pridėti staliuką (tik ADMIN) – sugeneruojamas QR kodo žetonas
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TableRequest' }
+            example: { number: 9, seats: 4, zone: Terasa, posX: 700, posY: 300, shape: ROUND }
+      responses:
+        '201':
+          description: Staliukas sukurtas
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Table' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /restaurants/{restaurantId}/tables/layout:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+    put:
+      tags: [Tables]
+      operationId: saveTableLayout
+      summary: Išsaugoti salės planą – kelių staliukų padėtis vienu kartu (tik ADMIN)
+      description: |
+        Naudojama administratoriui tempiant staliukus salės plane. Padėtis – staliuko centras tūkstantosiomis plano
+        pločio (`posX`) ir aukščio (`posY`) dalimis (0–1000). Visi staliukai turi priklausyti restoranui – išsaugoma
+        viskas arba nieko. Grąžinami visi restorano staliukai.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LayoutRequest' }
+            example: { tables: [{ id: 1, posX: 150, posY: 300 }, { id: 7, posX: 760, posY: 450, rotation: 90 }] }
+      responses:
+        '200':
+          description: Atnaujinti restorano staliukai
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Table' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /restaurants/{restaurantId}/tables/{tableId}:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+      - $ref: '#/components/parameters/tableId'
+    get:
+      tags: [Tables]
+      operationId: getTable
+      summary: Gauti staliuką (ADMIN, šio restorano WAITER)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Staliukas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Table' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Tables]
+      operationId: updateTable
+      summary: Atnaujinti staliuką (tik ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TableRequest' }
+      responses:
+        '200':
+          description: Atnaujintas staliukas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Table' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Tables]
+      operationId: deleteTable
+      summary: Ištrinti staliuką (tik ADMIN)
+      description: Jo QR kodas nustoja veikti; esami užsakymai išlaiko staliuko numerį, bet netenka ryšio su staliuku.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Staliukas ištrintas }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /restaurants/{restaurantId}/tables/{tableId}/orders:
+    parameters:
+      - $ref: '#/components/parameters/restaurantId'
+      - $ref: '#/components/parameters/tableId'
+    get:
+      tags: [Tables]
+      operationId: listTableOrders
+      summary: Gauti visus konkretaus staliuko užsakymus (hierarchinis metodas; naujausi pirmi)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Staliuko užsakymai
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /qr/{token}:
+    get:
+      tags: [Tables]
+      operationId: resolveQr
+      summary: Nustatyti restoraną ir staliuką pagal QR kodą (viešas)
+      description: Staliuko QR kode užkoduota nuoroda `/qr/{token}`. Svečio naršyklė ją iššifruoja ir atidaro to restorano meniu.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, example: 3fad17eff68ef57ac7d5808c }
+      responses:
+        '200':
+          description: Staliukas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QrResolve' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -530,6 +725,11 @@ components:
       schema: { type: integer, format: int64, example: 1 }
     menuItemId:
       name: menuItemId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, example: 1 }
+    tableId:
+      name: tableId
       in: path
       required: true
       schema: { type: integer, format: int64, example: 1 }
@@ -570,6 +770,11 @@ components:
             error: Forbidden
             message: You do not have permission to perform this action
             path: /api/restaurants
+    Conflict:
+      description: Konfliktas su esama būsena (pvz. staliukas tokiu numeriu jau yra)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     BadRequest:
       description: Neteisingai suformuota užklausa (blogas JSON, netinkami tipai ar kelio parametras)
       content:
@@ -614,7 +819,67 @@ components:
   schemas:
     Role:
       type: string
-      enum: [CLIENT, ADMIN]
+      enum: [CLIENT, WAITER, ADMIN]
+    OrderSource:
+      type: string
+      enum: [QR, STAFF, ONLINE]
+      description: 'QR – nuskenavus staliuko kodą, STAFF – įvedė padavėjas / administratorius, ONLINE – svetainėje'
+    TableShape:
+      type: string
+      enum: [ROUND, SQUARE, RECT]
+      description: Kaip staliukas pavaizduojamas salės plane
+    TableRequest:
+      type: object
+      additionalProperties: false
+      required: [number, seats]
+      properties:
+        number: { type: integer, minimum: 1, maximum: 999, example: 5 }
+        seats: { type: integer, minimum: 1, maximum: 30, example: 4 }
+        zone: { type: string, maxLength: 50, nullable: true, example: Salė }
+        posX: { type: integer, minimum: 0, maximum: 1000, nullable: true, description: 'Centras plane, ‰ pločio; null – dar nepadėtas (kartu su posY)', example: 300 }
+        posY: { type: integer, minimum: 0, maximum: 1000, nullable: true, description: 'Centras plane, ‰ aukščio', example: 280 }
+        shape: { type: string, enum: [ROUND, SQUARE, RECT], nullable: true, description: 'Forma plane; null – pagal vietų skaičių (≥ 6 – RECT, kitaip SQUARE)' }
+        rotation: { type: integer, enum: [0, 90], nullable: true, default: 0 }
+    TablePosition:
+      type: object
+      additionalProperties: false
+      required: [id, posX, posY]
+      properties:
+        id: { type: integer, format: int64, example: 1 }
+        posX: { type: integer, minimum: 0, maximum: 1000, example: 150 }
+        posY: { type: integer, minimum: 0, maximum: 1000, example: 300 }
+        rotation: { type: integer, enum: [0, 90], nullable: true }
+    LayoutRequest:
+      type: object
+      additionalProperties: false
+      required: [tables]
+      properties:
+        tables:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/TablePosition' }
+    Table:
+      type: object
+      properties:
+        id: { type: integer, format: int64, example: 5 }
+        restaurantId: { type: integer, format: int64, example: 1 }
+        number: { type: integer, example: 5 }
+        seats: { type: integer, example: 4 }
+        zone: { type: string, nullable: true, example: Salė }
+        posX: { type: integer, nullable: true, example: 300 }
+        posY: { type: integer, nullable: true, example: 280 }
+        shape: { $ref: '#/components/schemas/TableShape' }
+        rotation: { type: integer, enum: [0, 90], example: 0 }
+        qrToken: { type: string, description: 'Žetonas QR kode (nuoroda /qr/{qrToken})', example: 3fad17eff68ef57ac7d5808c }
+    QrResolve:
+      type: object
+      properties:
+        restaurantId: { type: integer, format: int64, example: 1 }
+        restaurantName: { type: string, example: Smuklė Senamiestis }
+        tableId: { type: integer, format: int64, example: 5 }
+        tableNumber: { type: integer, example: 5 }
+        zone: { type: string, nullable: true, example: Salė }
     RegisterRequest:
       type: object
       additionalProperties: false
@@ -643,6 +908,7 @@ components:
         email: { type: string, format: email, example: jonas@pastas.lt }
         name: { type: string, example: Jonas }
         role: { $ref: '#/components/schemas/Role' }
+        restaurantId: { type: integer, format: int64, nullable: true, description: 'WAITER darbo vieta; kitoms rolėms null' }
         createdAt: { type: string, format: date-time }
     TokenResponse:
       type: object
@@ -727,7 +993,8 @@ components:
       additionalProperties: false
       required: [items]
       properties:
-        tableNumber: { type: integer, minimum: 1, maximum: 999, nullable: true, example: 6 }
+        tableNumber: { type: integer, minimum: 1, maximum: 999, nullable: true, example: 6, description: 'Esamo staliuko numeris; null – išsinešimui' }
+        qrToken: { type: string, maxLength: 64, nullable: true, description: 'Staliuko QR kodo žetonas – staliukas nustatomas pagal jį' }
         customerName: { type: string, maxLength: 100, nullable: true }
         note: { type: string, maxLength: 500, nullable: true, description: 'Pastaba (alergijos, pageidavimai)' }
         items:
@@ -766,7 +1033,10 @@ components:
         id: { type: integer, format: int64 }
         restaurantId: { type: integer, format: int64 }
         customerId: { type: integer, format: int64, nullable: true, description: 'Kliento id; null – svečio užsakymas' }
+        tableId: { type: integer, format: int64, nullable: true, description: 'Staliuko id; null – išsinešimui' }
         tableNumber: { type: integer, nullable: true }
+        source: { $ref: '#/components/schemas/OrderSource' }
+        createdByName: { type: string, nullable: true, description: 'Padavėjas, įvedęs užsakymą (kai source = STAFF)', example: Eglė }
         customerName: { type: string, nullable: true }
         note: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/OrderStatus' }

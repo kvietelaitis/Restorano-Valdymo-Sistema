@@ -37,9 +37,11 @@ public final class AuthDtos {
     ) {
     }
 
-    public record UserResponse(Long id, String email, String name, Role role, OffsetDateTime createdAt) {
+    /** restaurantId – workplace of a WAITER, otherwise null. */
+    public record UserResponse(Long id, String email, String name, Role role, Long restaurantId, OffsetDateTime createdAt) {
         public static UserResponse from(User u) {
-            return new UserResponse(u.getId(), u.getEmail(), u.getName(), u.getRole(), u.getCreatedAt());
+            return new UserResponse(u.getId(), u.getEmail(), u.getName(), u.getRole(),
+                    u.getWorkplace() == null ? null : u.getWorkplace().getId(), u.getCreatedAt());
         }
     }
 }

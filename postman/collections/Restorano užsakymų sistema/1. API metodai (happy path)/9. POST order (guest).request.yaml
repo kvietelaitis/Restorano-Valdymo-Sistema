@@ -27,6 +27,7 @@ scripts:
       pm.test("Has Location header", () => pm.response.to.have.header("Location"));
       pm.test("Starts PENDING", () => pm.expect(b.status).to.eql("PENDING"));
       pm.test("Guest order has no customer", () => pm.expect(b.customerId).to.be.null);
+      pm.test("Linked to table, source ONLINE", () => { pm.expect(b.tableId).to.eql(Number(pm.collectionVariables.get("tableId"))); pm.expect(b.source).to.eql("ONLINE"); });
       pm.test("Total computed", () => pm.expect(b.total).to.eql(19));
     language: text/javascript
-order: 9000
+order: 14000

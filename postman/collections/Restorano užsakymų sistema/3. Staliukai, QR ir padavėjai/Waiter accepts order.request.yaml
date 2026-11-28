@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/restaurants/1/orders/{{staffOrderId}}"
+method: PUT
+headers:
+  Authorization: "Bearer {{waiterToken}}"
+  Content-Type: "application/json"
+body:
+  type: text
+  content: |-
+    {
+      "tableNumber": 3,
+      "customerName": null,
+      "note": null,
+      "status": "ACCEPTED"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", () => pm.response.to.have.status(200));
+      pm.test("Content-Type is JSON", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+      pm.test("Accepted", () => pm.expect(pm.response.json().status).to.eql("ACCEPTED"));
+    language: text/javascript
+order: 4000

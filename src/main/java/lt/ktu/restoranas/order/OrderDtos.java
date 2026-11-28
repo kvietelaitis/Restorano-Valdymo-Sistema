@@ -17,9 +17,13 @@ public final class OrderDtos {
     ) {
     }
 
-    /** Body for POST – a new order always starts as PENDING. */
+    /**
+     * Body for POST – a new order always starts as PENDING.
+     * qrToken – token from the table's QR code; when given, the table is taken from it (source = QR).
+     */
     public record CreateOrderRequest(
             @Min(1) @Max(999) Integer tableNumber,
+            @Size(max = 64) String qrToken,
             @Size(max = 100) String customerName,
             @Size(max = 500) String note,
             @NotEmpty @Size(max = 50) List<@Valid @NotNull OrderItemRequest> items
@@ -57,7 +61,10 @@ public final class OrderDtos {
             Long id,
             Long restaurantId,
             Long customerId,
+            Long tableId,
             Integer tableNumber,
+            OrderSource source,
+            String createdByName,
             String customerName,
             String note,
             OrderStatus status,
@@ -68,7 +75,9 @@ public final class OrderDtos {
     ) {
         public static OrderResponse from(Order o) {
             return new OrderResponse(o.getId(), o.getRestaurant().getId(),
-                    o.getCustomer() == null ? null : o.getCustomer().getId(), o.getTableNumber(), o.getCustomerName(),
+                    o.getCustomer() == null ? null : o.getCustomer().getId(),
+                    o.getDiningTable() == null ? null : o.getDiningTable().getId(), o.getTableNumber(), o.getSource(),
+                    o.getCreatedBy() == null ? null : o.getCreatedBy().getName(), o.getCustomerName(),
                     o.getNote(), o.getStatus(), o.getItems().stream().map(OrderItemResponse::from).toList(),
                     o.getTotal(), o.getCreatedAt(), o.getUpdatedAt());
         }

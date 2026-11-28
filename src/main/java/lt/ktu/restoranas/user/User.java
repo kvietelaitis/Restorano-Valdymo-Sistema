@@ -1,6 +1,7 @@
 package lt.ktu.restoranas.user;
 
 import jakarta.persistence.*;
+import lt.ktu.restoranas.restaurant.Restaurant;
 
 import java.time.OffsetDateTime;
 
@@ -25,6 +26,11 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    /** Restaurant a WAITER works in; null for other roles. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "workplace_id")
+    private Restaurant workplace;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -42,5 +48,7 @@ public class User {
     public void setName(String name) { this.name = name; }
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+    public Restaurant getWorkplace() { return workplace; }
+    public void setWorkplace(Restaurant workplace) { this.workplace = workplace; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 }

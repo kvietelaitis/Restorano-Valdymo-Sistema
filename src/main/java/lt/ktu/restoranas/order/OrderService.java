@@ -11,6 +11,8 @@ import lt.ktu.restoranas.order.OrderDtos.UpdateOrderRequest;
 import lt.ktu.restoranas.restaurant.Restaurant;
 import lt.ktu.restoranas.restaurant.RestaurantService;
 import lt.ktu.restoranas.security.AuthUser;
+import lt.ktu.restoranas.table.DiningTable;
+import lt.ktu.restoranas.table.DiningTableRepository;
 import lt.ktu.restoranas.user.Role;
 import lt.ktu.restoranas.user.UserRepository;
 import org.springframework.stereotype.Service;
@@ -24,11 +26,13 @@ import java.util.Optional;
 /**
  * Authorization rules for orders (role checks are in SecurityConfig, ownership checks are here):
  * <ul>
- *   <li>guest – may only submit an order</li>
+ *   <li>guest – may only submit an order (from the website or by scanning a table's QR code)</li>
  *   <li>CLIENT – submits orders linked to their account, sees only their own orders, may edit
  *       their own order and cancel it only while it is PENDING (not yet accepted)</li>
+ *   <li>WAITER – sees and manages all orders of the restaurant they work in, enters orders for tables</li>
  *   <li>ADMIN – sees and manages all orders</li>
  * </ul>
+ * The order source is decided by the server: staff → STAFF, valid QR token → QR, otherwise ONLINE.
  */
 @Service
 @Transactional
@@ -38,27 +42,37 @@ public class OrderService {
     private final MenuItemRepository menuItems;
     private final RestaurantService restaurants;
     private final UserRepository users;
+    private final DiningTableRepository tables;
 
     public OrderService(OrderRepository orders, MenuItemRepository menuItems, RestaurantService restaurants,
-                        UserRepository users) {
+                        UserRepository users, DiningTableRepository tables) {
         this.orders = orders;
         this.menuItems = menuItems;
         this.restaurants = restaurants;
         this.users = users;
+        this.tables = tables;
     }
 
-    /** Admin: all orders of the restaurant; client: only their own. */
+    /** Staff: all orders of the restaurant; client: only their own. */
     @Transactional(readOnly = true)
     public List<Order> findAll(Long restaurantId, OrderStatus status, AuthUser caller) {
         restaurants.get(restaurantId);
-        if (caller.isAdmin()) {
+        if (caller.isStaffOf(restaurantId)) {
             return status == null
                     ? orders.findByRestaurantIdOrderByIdAsc(restaurantId)
                     : orders.findByRestaurantIdAndStatusOrderByIdAsc(restaurantId, status);
         }
+        if (caller.role() != Role.CLIENT) {
+            throw new ForbiddenException("waiters can only see orders of the restaurant they work in");
+        }
         return status == null
                 ? orders.findByRestaurantIdAndCustomerIdOrderByIdAsc(restaurantId, caller.id())
                 : orders.findByRestaurantIdAndCustomerIdAndStatusOrderByIdAsc(restaurantId, caller.id(), status);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Order> findByTable(DiningTable table) {
+        return orders.findByDiningTableIdOrderByIdDesc(table.getId());
     }
 
     @Transactional(readOnly = true)
@@ -73,13 +87,33 @@ public class OrderService {
         Restaurant restaurant = restaurants.get(restaurantId);
         Order o = new Order();
         o.setRestaurant(restaurant);
+
+        boolean staff = caller.map(c -> c.isStaffOf(restaurantId)).orElse(false);
+        if (caller.map(c -> c.role() == Role.WAITER).orElse(false) && !staff) {
+            throw new ForbiddenException("waiters can only enter orders for the restaurant they work in");
+        }
+
+        if (staff) {
+            o.setSource(OrderSource.STAFF);
+            o.setCreatedBy(users.findById(caller.get().id()).orElse(null));
+            o.assignTable(resolveTable(restaurantId, req.tableNumber()));
+        } else if (req.qrToken() != null && !req.qrToken().isBlank()) {
+            DiningTable t = tables.findByQrToken(req.qrToken())
+                    .filter(x -> x.getRestaurant().getId().equals(restaurantId))
+                    .orElseThrow(() -> new UnprocessableException("qrToken", "QR code does not belong to a table of this restaurant"));
+            o.setSource(OrderSource.QR);
+            o.assignTable(t);
+        } else {
+            o.setSource(OrderSource.ONLINE);
+            o.assignTable(resolveTable(restaurantId, req.tableNumber()));
+        }
+
         caller.filter(c -> c.role() == Role.CLIENT)
                 .flatMap(c -> users.findById(c.id()))
                 .ifPresent(customer -> {
                     o.setCustomer(customer);
                     o.setCustomerName(customer.getName());
                 });
-        o.setTableNumber(req.tableNumber());
         if (req.customerName() != null) {
             o.setCustomerName(req.customerName());
         }
@@ -91,10 +125,10 @@ public class OrderService {
 
     public Order update(Long restaurantId, Long orderId, UpdateOrderRequest req, AuthUser caller) {
         Order o = get(restaurantId, orderId, caller);
-        if (!caller.isAdmin()) {
+        if (!caller.isStaffOf(restaurantId)) {
             if (req.status() != OrderStatus.PENDING && req.status() != OrderStatus.CANCELLED) {
                 throw new ForbiddenException("clients may only cancel an order; status " + req.status()
-                        + " can only be set by an administrator");
+                        + " can only be set by staff");
             }
             if (o.getStatus() != OrderStatus.PENDING && req.status() != o.getStatus()) {
                 throw new UnprocessableException("status", "order can no longer be cancelled: it has already been "
@@ -116,7 +150,9 @@ public class OrderService {
             }
             o.replaceItems(resolveItems(restaurantId, req.items()));
         }
-        o.setTableNumber(req.tableNumber());
+        if (!Objects.equals(o.getTableNumber(), req.tableNumber())) {
+            o.assignTable(resolveTable(restaurantId, req.tableNumber())); // (re)assign the order to a table
+        }
         o.setCustomerName(req.customerName());
         o.setNote(req.note());
         o.setStatus(req.status());
@@ -134,12 +170,22 @@ public class OrderService {
                 .orElseThrow(() -> NotFoundException.of("Order", orderId));
     }
 
+    /** null = takeaway; otherwise the table must exist in this restaurant. */
+    private DiningTable resolveTable(Long restaurantId, Integer number) {
+        if (number == null) {
+            return null;
+        }
+        return tables.findByRestaurantIdAndNumber(restaurantId, number)
+                .orElseThrow(() -> new UnprocessableException("tableNumber",
+                        "table " + number + " does not exist in this restaurant"));
+    }
+
     private static void requireAccess(Order o, AuthUser caller) {
-        if (caller.isAdmin()) {
+        if (caller.isStaffOf(o.getRestaurant().getId())) {
             return;
         }
         if (o.getCustomer() == null || !o.getCustomer().getId().equals(caller.id())) {
-            throw new ForbiddenException("this order belongs to another user");
+            throw new ForbiddenException("this order belongs to another user or restaurant");
         }
     }
 
