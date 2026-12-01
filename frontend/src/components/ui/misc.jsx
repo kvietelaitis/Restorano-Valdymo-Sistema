@@ -13,9 +13,9 @@ export function Loading({ label = 'Kraunama…' }) {
 
 export function EmptyState({ icon: Icon, title, children }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-input px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-sm border border-dashed border-input px-6 py-12 text-center">
       {Icon && <Icon aria-hidden className="size-8 text-muted-foreground" />}
-      <p className="font-serif text-lg font-semibold">{title}</p>
+      <p className="font-serif text-lg font-bold">{title}</p>
       {children && <div className="max-w-sm text-sm text-muted-foreground">{children}</div>}
     </div>
   )

@@ -31,16 +31,30 @@ export function setSession(next) {
 }
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) }
 
+// Another tab logged in, refreshed or logged out: use its tokens (the old refresh token no longer works).
+window.addEventListener('storage', (e) => {
+  if (e.key !== STORAGE_KEY) return
+  session = load()
+  listeners.forEach((l) => l(session))
+})
+
 let refreshing = null
 async function refreshTokens() {
   if (!session?.refreshToken) return false
+  const sent = session.refreshToken
   refreshing ??= fetch(`${BASE}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken: session.refreshToken }),
+    body: JSON.stringify({ refreshToken: sent }),
   })
     .then(async (r) => {
-      if (!r.ok) { setSession(null); return false }
+      if (!r.ok) {
+        // Another tab may have refreshed a moment earlier and rotated our token: take its new one.
+        const latest = load()
+        if (latest?.refreshToken && latest.refreshToken !== sent) { session = latest; return true }
+        setSession(null)
+        return false
+      }
       setSession(await r.json())
       return true
     })

@@ -146,7 +146,7 @@ function OrderPlacedDialog({ placed, onClose, canTrack }) {
     <Dialog
       open={!!placed}
       onClose={onClose}
-      title="Užsakymas pateiktas!"
+      title="Užsakymas pateiktas"
       description={placed && `${placed.restaurantName} · užsakymo nr. ${o.id}`}
       footer={
         <>

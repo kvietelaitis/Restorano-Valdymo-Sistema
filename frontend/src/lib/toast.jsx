@@ -17,7 +17,7 @@ export function ToastProvider({ children }) {
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:items-end sm:px-6">
         {toasts.map((t) => (
           <div key={t.id} className={cn(
-            'pointer-events-auto flex w-full max-w-sm animate-fade-up items-start gap-2 rounded-lg border bg-card px-4 py-3 text-sm shadow-lg',
+            'pointer-events-auto flex w-full max-w-sm animate-fade-in items-start gap-2 rounded-sm border border-foreground/60 bg-card px-4 py-3 text-sm',
             t.tone === 'error' ? 'border-danger/30' : 'border-border',
           )}>
             {t.tone === 'error'

@@ -1,13 +1,13 @@
 import { cn } from '../../lib/utils'
 
 const variants = {
-  default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover',
+  default: 'bg-primary text-primary-foreground border border-primary-hover hover:bg-primary-hover',
   secondary: 'bg-muted text-foreground hover:bg-border',
-  outline: 'border border-input bg-card hover:bg-muted',
+  outline: 'border border-foreground/70 bg-transparent hover:bg-muted',
   ghost: 'hover:bg-muted',
-  olive: 'bg-olive text-cream hover:bg-olive/90',
+  dark: 'text-cream hover:bg-wood-light',
+  'outline-dark': 'border border-cream/50 text-cream hover:bg-wood-light',
   danger: 'bg-danger text-white hover:bg-danger/90',
-  link: 'text-primary underline-offset-4 hover:underline px-0 h-auto',
 }
 const sizes = {
   sm: 'h-8 px-3 text-sm gap-1.5',
@@ -19,8 +19,8 @@ const sizes = {
 
 export function buttonClass({ variant = 'default', size = 'md', className } = {}) {
   return cn(
-    'inline-flex items-center justify-center whitespace-nowrap rounded-md font-medium',
-    'transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98]',
+    'inline-flex items-center justify-center whitespace-nowrap rounded-sm font-medium',
+    'transition-colors duration-100',
     'disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
     variants[variant], sizes[size], className,
   )

@@ -111,6 +111,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+        '429':
+          description: Per daug nesėkmingų bandymų – šis el. paštas užblokuotas 5 minutėms (po 5 neteisingų slaptažodžių)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /auth/refresh:
     post:

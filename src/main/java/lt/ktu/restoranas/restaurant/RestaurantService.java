@@ -56,7 +56,7 @@ public class RestaurantService {
     /** Deleting a restaurant also deletes its orders, tables and menu items; its waiters lose their workplace. */
     public void delete(Long id) {
         Restaurant r = get(id);
-        orders.deleteAll(orders.findByRestaurantIdOrderByIdAsc(id));
+        orders.deleteAll(orders.search(id, null, null));
         tables.deleteAll(tables.findByRestaurantIdOrderByNumberAsc(id));
         menuItems.deleteAll(menuItems.findByRestaurantIdOrderByIdAsc(id));
         users.clearWorkplace(id);

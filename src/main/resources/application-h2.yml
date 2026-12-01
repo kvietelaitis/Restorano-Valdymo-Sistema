@@ -1,9 +1,6 @@
 # Quick run without PostgreSQL: ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
 spring:
   datasource:
-    url: jdbc:h2:mem:restoranas;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:restoranas;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
     username: sa
     password:
-  jpa:
-    hibernate:
-      ddl-auto: create-drop

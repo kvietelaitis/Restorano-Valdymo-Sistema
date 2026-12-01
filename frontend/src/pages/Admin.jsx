@@ -10,7 +10,7 @@ import { useAsync } from '../lib/useAsync'
 import { useToast } from '../lib/toast'
 import { CATEGORIES, categoryLabel, cn, formatPrice, STATUSES } from '../lib/utils'
 import { Page, PageHeader } from '../components/Layout'
-import { DishArt } from '../components/DishArt'
+import { DishPhoto } from '../components/DishPhoto'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { ConfirmDialog, Dialog } from '../components/ui/dialog'
@@ -128,7 +128,7 @@ function OrdersPanel({ restaurant }) {
       <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filtruoti pagal būseną">
         {[{ value: '', label: 'Visi' }, ...STATUSES].map((s) => (
           <button key={s.value} onClick={() => setStatus(s.value)} aria-pressed={status === s.value}
-            className={cn('rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+            className={cn('rounded-sm border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
               status === s.value ? 'border-foreground bg-foreground text-cream' : 'border-input bg-card hover:bg-muted')}>
             {s.label}
           </button>
@@ -193,7 +193,7 @@ function MenuPanel({ restaurant }) {
       <Card className="divide-y divide-border">
         {data?.map((m) => (
           <div key={m.id} className="grid grid-cols-[3rem_1fr_auto] items-center gap-4 p-3 sm:grid-cols-[3rem_1fr_8rem_6rem_auto]">
-            <DishArt category={m.category} muted={!m.available} />
+            <DishPhoto item={m} className="aspect-square" />
             <div className="min-w-0">
               <p className="truncate font-medium">{m.name}</p>
               <p className="truncate text-xs text-muted-foreground">{categoryLabel(m.category)}<span className="sm:hidden"> · {formatPrice(m.price)}</span></p>

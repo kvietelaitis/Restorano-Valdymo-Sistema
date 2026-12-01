@@ -30,10 +30,10 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       {open && (
         <div
           className={cn(
-            'modal-panel flex flex-col bg-card text-foreground shadow-xl',
+            'modal-panel flex flex-col bg-card text-foreground',
             side
-              ? 'fixed inset-y-0 right-0 h-dvh w-screen max-w-md border-l border-border'
-              : cn('fixed left-1/2 top-1/2 max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border', widths[size]),
+              ? 'fixed inset-y-0 right-0 h-dvh w-screen max-w-md border-l border-foreground/60'
+              : cn('fixed left-1/2 top-1/2 max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-sm border border-foreground/60', widths[size]),
             className,
           )}
         >

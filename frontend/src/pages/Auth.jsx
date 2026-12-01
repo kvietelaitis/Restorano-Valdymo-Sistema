@@ -7,7 +7,6 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Checkbox, Field, Input } from '../components/ui/form'
 import { Alert, Spinner } from '../components/ui/misc'
-import { LogoMark } from '../components/Logo'
 
 const DEMO = [
   { label: 'Administratorius', email: 'admin@smukle.lt', password: 'Admin123!' },
@@ -18,12 +17,11 @@ const DEMO = [
 function AuthCard({ title, subtitle, children, footer }) {
   return (
     <div className="mx-auto w-full max-w-md px-4 py-14">
-      <div className="mb-6 flex flex-col items-center text-center text-primary">
-        <LogoMark className="size-10" />
-        <h1 className="mt-4 text-3xl font-semibold text-foreground">{title}</h1>
+      <div className="mb-6 text-center">
+        <h1 className="text-3xl">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       </div>
-      <Card className="animate-fade-up p-6">{children}</Card>
+      <Card className="p-6">{children}</Card>
       <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>
     </div>
   )
@@ -70,7 +68,7 @@ export function Login() {
   }
 
   return (
-    <AuthCard title="Prisijungimas" subtitle="Prisijunkite, kad matytumėte savo užsakymus"
+    <AuthCard title="Prisijungimas" subtitle="Prisijungę matysite savo užsakymus."
       footer={<>Neturite paskyros? <Link to="/registracija" className="font-medium text-primary underline-offset-4 hover:underline">Registruokitės</Link></>}>
       <form onSubmit={submit} className="grid gap-4" noValidate={false}>
         <Field label="El. paštas" required>
@@ -123,7 +121,7 @@ export function Register() {
   }
 
   return (
-    <AuthCard title="Registracija" subtitle="Sukurkite paskyrą ir sekite savo užsakymus"
+    <AuthCard title="Registracija" subtitle="Užsiregistravę matysite savo užsakymus."
       footer={<>Jau turite paskyrą? <Link to="/prisijungti" className="font-medium text-primary underline-offset-4 hover:underline">Prisijunkite</Link></>}>
       <form onSubmit={submit} className="grid gap-4">
         <Field label="Vardas" required error={errors.name}>

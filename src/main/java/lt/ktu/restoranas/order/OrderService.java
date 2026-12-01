@@ -58,16 +58,12 @@ public class OrderService {
     public List<Order> findAll(Long restaurantId, OrderStatus status, AuthUser caller) {
         restaurants.get(restaurantId);
         if (caller.isStaffOf(restaurantId)) {
-            return status == null
-                    ? orders.findByRestaurantIdOrderByIdAsc(restaurantId)
-                    : orders.findByRestaurantIdAndStatusOrderByIdAsc(restaurantId, status);
+            return orders.search(restaurantId, null, status);
         }
         if (caller.role() != Role.CLIENT) {
             throw new ForbiddenException("waiters can only see orders of the restaurant they work in");
         }
-        return status == null
-                ? orders.findByRestaurantIdAndCustomerIdOrderByIdAsc(restaurantId, caller.id())
-                : orders.findByRestaurantIdAndCustomerIdAndStatusOrderByIdAsc(restaurantId, caller.id(), status);
+        return orders.search(restaurantId, caller.id(), status);
     }
 
     @Transactional(readOnly = true)

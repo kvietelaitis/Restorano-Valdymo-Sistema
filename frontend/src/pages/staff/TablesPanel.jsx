@@ -119,7 +119,7 @@ export function TablesPanel({ restaurant }) {
       </div>
 
       {layout && (
-        <div className="sticky top-16 z-30 mb-4 flex animate-fade-up flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+        <div className="sticky top-16 z-30 mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
           <Move aria-hidden className="size-5 text-primary" />
           <p className="flex-1 text-sm">
             <span className="font-semibold">Išdėstymo redagavimas.</span>{' '}

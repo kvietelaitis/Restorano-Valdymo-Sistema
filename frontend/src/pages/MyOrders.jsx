@@ -50,7 +50,7 @@ export function MyOrders() {
 
   return (
     <Page>
-      <PageHeader eyebrow="Paskyra" title="Mano užsakymai"
+      <PageHeader title="Mano užsakymai"
         actions={<Button variant="outline" size="sm" onClick={() => reload()}><RefreshCw className="size-4" /> Atnaujinti</Button>}>
         Būsena atsinaujina automatiškai kas 15 sekundžių.
       </PageHeader>
@@ -91,7 +91,7 @@ export function MyOrders() {
 
 function OrderCard({ order: o, onCancel }) {
   return (
-    <Card className="grid animate-fade-up gap-4 p-5">
+    <Card className="grid gap-4 p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold">Užsakymas nr. {o.id}</h3>

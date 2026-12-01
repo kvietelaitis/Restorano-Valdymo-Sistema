@@ -1,14 +1,7 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { HeartHandshake, QrCode, Wheat } from 'lucide-react'
 import { useLocationContext } from '../lib/location'
+import { HERO_PHOTO } from '../lib/photos'
 import { LocationList } from '../components/LocationDialog'
-import { Card } from '../components/ui/card'
-
-const FEATURES = [
-  { icon: QrCode, title: 'Nuskenuokite QR kodą', text: 'Ant kiekvieno staliuko – QR kodas. Nuskenavus atsidaro meniu, o užsakymas pats „žino“ jūsų staliuką.' },
-  { icon: Wheat, title: 'Vietiniai produktai', text: 'Bulvės, mėsa ir pienas – iš ūkių, esančių netoli kiekvienos mūsų vietos.' },
-  { icon: HeartHandshake, title: 'Pastabos virtuvei', text: 'Alergijos ar pageidavimai? Parašykite – virėjai atsižvelgs.' },
-]
 
 /** Entry page: first ask which location the visitor is at (like restaurant-chain sites), then show its menu. */
 export function Home() {
@@ -20,38 +13,42 @@ export function Home() {
 
   return (
     <>
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-6xl items-start gap-10 px-4 py-12 sm:px-6 md:grid-cols-12 md:py-16">
-          <div className="animate-fade-up md:col-span-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Tradicinė lietuviška virtuvė</p>
-            <h1 className="mt-3 text-4xl font-semibold leading-[1.1] sm:text-5xl">
-              Kaip pas močiutę – <span className="italic text-primary">tik be eilių</span>
-            </h1>
-            <p className="mt-5 max-w-md text-lg text-muted-foreground">
-              Pasirinkite „Smuklės“ vietą – parodysime jos meniu, kainas ir galėsite užsakyti tiesiai nuo staliuko.
-            </p>
-            <img src="/img/hero.svg" alt="Molinis puodas su cepelinais ir duonos kepalas ant medinės lentos"
-              width="560" height="420" className="mt-8 hidden w-full max-w-md rounded-xl md:block" />
+      <section className="torn-bottom relative bg-wood">
+        <img src={HERO_PHOTO.src} alt="Cepelinai su spirgučių padažu" width="1800" height="1144"
+          className="h-64 w-full object-cover opacity-80 sm:h-80 md:h-[26rem]" />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-wood/90 to-transparent pb-10 pt-16">
+          <div className="mx-auto max-w-6xl px-4 text-cream sm:px-6">
+            <h1 className="text-4xl sm:text-5xl">Smuklė</h1>
+            <p className="mt-1 text-lg text-cream/85">Lietuviška virtuvė. Kaunas ir Klaipėda.</p>
           </div>
-
-          <Card className="animate-fade-up p-5 [animation-delay:100ms] sm:p-6 md:col-span-6">
-            <h2 className="text-2xl font-semibold">Kurioje vietoje valgysite?</h2>
-            <p className="mb-5 mt-1 text-sm text-muted-foreground">Pasirinkimą įsiminsime – vėliau jį pakeisite viršuje esančiu mygtuku.</p>
-            <LocationList onPick={(l) => { selectLocation(l.id); navigate(`/vietos/${l.id}`) }} />
-          </Card>
         </div>
       </section>
 
-      <section aria-label="Privalumai" className="mx-auto grid max-w-6xl gap-6 px-4 py-12 sm:px-6 md:grid-cols-3">
-        {FEATURES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="flex gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-olive-soft text-olive"><Icon aria-hidden className="size-5" /></span>
-            <div>
-              <h2 className="font-sans text-base font-semibold">{title}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-            </div>
-          </div>
-        ))}
+      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <h2 className="text-3xl">Restoranai</h2>
+        <div className="rule mb-6 mt-2" />
+        <p className="mb-5 text-muted-foreground">Pasirinkite restoraną – parodysime jo meniu. Užsakyti galite iš anksto arba prie staliuko.</p>
+        <LocationList columns onPick={(l) => { selectLocation(l.id); navigate(`/vietos/${l.id}`) }} />
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
+        <h2 className="text-3xl">Kaip užsakyti</h2>
+        <div className="rule mb-6 mt-2" />
+        <ol className="grid gap-6 md:grid-cols-3">
+          {[
+            ['Pasirinkite restoraną', 'Kiekvienas restoranas turi savo meniu ir kainas.'],
+            ['Įsidėkite patiekalus', 'Krepšelyje galite parašyti pastabą virtuvei, pvz., apie alergijas.'],
+            ['Pateikite užsakymą', 'Jei sėdite restorane, nuskenuokite QR kodą ant staliuko – užsakymą atneš prie jo.'],
+          ].map(([t, d], i) => (
+            <li key={t} className="flex gap-3">
+              <span className="font-serif text-3xl font-bold leading-none text-primary">{i + 1}.</span>
+              <div>
+                <h3 className="text-lg font-bold">{t}</h3>
+                <p className="mt-0.5 text-muted-foreground">{d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </section>
     </>
   )

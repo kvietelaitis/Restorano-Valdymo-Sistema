@@ -31,13 +31,16 @@ export function Page({ children, className = '' }) {
 
 export function PageHeader({ eyebrow, title, children, actions }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>}
-        <h1 className="mt-1 text-3xl font-semibold sm:text-4xl">{title}</h1>
-        {children && <p className="mt-2 max-w-2xl text-muted-foreground">{children}</p>}
+    <div className="mb-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          {eyebrow && <p className="text-sm text-muted-foreground">{eyebrow}</p>}
+          <h1 className="text-4xl">{title}</h1>
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <div className="rule mt-2" />
+      {children && <p className="mt-3 max-w-2xl text-muted-foreground">{children}</p>}
     </div>
   )
 }

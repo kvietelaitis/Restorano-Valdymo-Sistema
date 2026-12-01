@@ -3,6 +3,7 @@ package lt.ktu.restoranas.auth;
 import lt.ktu.restoranas.auth.AuthDtos.*;
 import lt.ktu.restoranas.common.ConflictException;
 import lt.ktu.restoranas.common.NotFoundException;
+import lt.ktu.restoranas.common.TooManyRequestsException;
 import lt.ktu.restoranas.common.UnauthorizedException;
 import lt.ktu.restoranas.security.JwtProperties;
 import lt.ktu.restoranas.security.TokenService;
@@ -17,15 +18,21 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @Transactional
 public class AuthService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    static final int MAX_FAILED_LOGINS = 5;
+    private static final Duration LOCKOUT = Duration.ofMinutes(5);
 
     private final UserRepository users;
     private final RefreshTokenRepository refreshTokens;
@@ -34,6 +41,17 @@ public class AuthService {
     private final JwtProperties props;
     /** Compared against when the e-mail is unknown, so response time does not reveal which e-mails exist. */
     private final String dummyHash;
+    /**
+     * Failed logins per e-mail. shortcut: in-memory, so it resets on restart and is per instance;
+     * move it to the database (or Redis) if the API ever runs as several instances.
+     */
+    private final Map<String, FailedLogins> failedLogins = new ConcurrentHashMap<>();
+
+    private record FailedLogins(int count, Instant last) {
+        boolean expired(Instant now) {
+            return last.plus(LOCKOUT).isBefore(now);
+        }
+    }
 
     public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, PasswordEncoder passwordEncoder,
                        TokenService tokenService, JwtProperties props) {
@@ -59,12 +77,25 @@ public class AuthService {
         return users.save(u);
     }
 
+    /** After MAX_FAILED_LOGINS wrong passwords for one e-mail, further attempts are refused for LOCKOUT. */
     public TokenResponse login(LoginRequest req) {
-        User user = users.findByEmailIgnoreCase(req.email().trim()).orElse(null);
+        String email = req.email().trim().toLowerCase();
+        Instant now = Instant.now();
+        FailedLogins failed = failedLogins.get(email);
+        if (failed != null && failed.count() >= MAX_FAILED_LOGINS && !failed.expired(now)) {
+            throw new TooManyRequestsException("Too many failed login attempts. Try again in a few minutes.");
+        }
+        User user = users.findByEmailIgnoreCase(email).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         if (!passwordEncoder.matches(req.password(), hash) || user == null) {
+            if (failedLogins.size() > 10_000) {
+                failedLogins.clear(); // bound memory if someone sprays random e-mails
+            }
+            failedLogins.merge(email, new FailedLogins(1, now),
+                    (old, one) -> old.expired(now) ? one : new FailedLogins(old.count() + 1, now));
             throw new UnauthorizedException("Invalid e-mail or password");
         }
+        failedLogins.remove(email);
         return issueTokens(user);
     }
 
