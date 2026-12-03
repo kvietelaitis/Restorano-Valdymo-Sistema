@@ -127,6 +127,8 @@ Rolių taisyklės aprašytos `SecurityConfig`, savininko ir darbo vietos taisykl
 | `egle@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Senamiestis |
 | `mantas@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Laisvės alėja |
 | `lina@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Klaipėda |
+| `tadas@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Vilnius |
+| `greta@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Šiauliai |
 
 ### Klaidų kodai
 
@@ -271,8 +273,8 @@ Aplinkos kintamieji:
 | `JWT_SECRET` | kūrimo raktas | JWT pasirašymo raktas (≥ 32 simboliai) – **produkcijoje būtina pakeisti** |
 | `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` | `15m` / `7d` | Žetonų galiojimas |
 
-Paleidus tuščią DB automatiškai užpildoma demonstraciniais duomenimis: tinklas „Smuklė“ su 3 vietomis (Kaunas – Senamiestis, Kaunas – Laisvės al., Klaipėda), 15 meniu punktų, 24 staliukai, 10 užsakymų
-ir 7 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
+Paleidus tuščią DB automatiškai užpildoma demonstraciniais duomenimis: tinklas „Smuklė“ su 5 vietomis (Kaunas – Senamiestis, Kaunas – Laisvės al., Klaipėda, Vilnius, Šiauliai), 26 meniu punktai, 35 staliukai, 14 užsakymų
+ir 9 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
 
 ## Diegimas debesyje
 

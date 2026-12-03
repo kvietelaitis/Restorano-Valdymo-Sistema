@@ -61,6 +61,8 @@ Naudotojo sąsaja papildomai slepia jam nepasiekiamus langus ir mygtukus, bet ti
 | `egle@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Senamiestis |
 | `mantas@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Laisvės alėja |
 | `lina@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Klaipėda |
+| `tadas@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Vilnius |
+| `greta@smukle.lt` | `Padavejas1!` | `WAITER` – Smuklė Šiauliai |
 
 ---
 ← [4. API specifikacija](4-API-specifikacija.md) · [6. Diegimas](6-Diegimas.md) →

@@ -9,8 +9,8 @@
 | **C. Be Docker** (H2 atmintyje) | `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2` | Greitam bandymui; duomenys dingsta sustabdžius |
 | **Naudotojo sąsaja** | `cd frontend && npm install && npm run dev` | `http://localhost:5173`, `/api` peradresuojama į `:8080` |
 
-Paleidus su tuščia DB, ji automatiškai užpildoma demonstraciniais duomenimis (`DataSeeder`): 3 vietos, 24 staliukai,
-15 meniu punktų, 10 užsakymų, 7 naudotojai. Išjungti – `--app.seed=false`; pradėti iš naujo su PostgreSQL –
+Paleidus su tuščia DB, ji automatiškai užpildoma demonstraciniais duomenimis (`DataSeeder`): 5 vietos, 35 staliukai,
+26 meniu punktai, 14 užsakymų, 9 naudotojai. Išjungti – `--app.seed=false`; pradėti iš naujo su PostgreSQL –
 `docker compose down -v`.
 
 ### Aplinkos kintamieji

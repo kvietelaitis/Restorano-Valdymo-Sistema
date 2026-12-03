@@ -72,6 +72,14 @@ public class DataSeeder implements CommandLineRunner {
                 "Tinklo vieta Klaipėdos senamiestyje, meniu papildytas žuvies patiekalais.",
                 "Tiltų g. 12, Klaipėda", "+370 655 11223", "klaipeda@smukle.lt",
                 "II–VII 12:00–22:00, I nedirba");
+        Restaurant vilnius = restaurant("Smuklė Vilnius",
+                "Vieta Vilniaus senamiestyje, šalia Rotušės aikštės, su vidiniu kiemeliu.",
+                "Didžioji g. 28, Vilnius", "+370 620 44556", "vilnius@smukle.lt",
+                "Kasdien 11:00–23:00");
+        Restaurant siauliai = restaurant("Smuklė Šiauliai",
+                "Jauki vieta pėsčiųjų bulvare, savaitgaliais – gyva muzika.",
+                "Vilniaus g. 213, Šiauliai", "+370 641 77889", "siauliai@smukle.lt",
+                "I–IV 11:00–21:00, V–VI 11:00–23:00, VII 12:00–20:00");
 
         // Floor plans: centre of each table in thousandths of the plan's width / height
         table(senamiestis, 1, 4, "Salė", 130, 280, TableShape.SQUARE, 0);
@@ -99,6 +107,19 @@ public class DataSeeder implements CommandLineRunner {
         table(klaipeda, 5, 4, "Salė", 230, 790, TableShape.ROUND, 0);
         table(klaipeda, 6, 6, "Salė", 740, 650, TableShape.RECT, 90);
 
+        table(vilnius, 1, 2, "Salė", 150, 250, TableShape.ROUND, 0);
+        table(vilnius, 2, 2, "Salė", 350, 250, TableShape.ROUND, 0);
+        table(vilnius, 3, 4, "Salė", 150, 650, TableShape.SQUARE, 0);
+        table(vilnius, 4, 4, "Salė", 350, 650, TableShape.SQUARE, 0);
+        table(vilnius, 5, 6, "Kiemelis", 700, 300, TableShape.RECT, 0);
+        table(vilnius, 6, 6, "Kiemelis", 700, 700, TableShape.RECT, 0);
+
+        table(siauliai, 1, 4, "Salė", 200, 250, TableShape.SQUARE, 0);
+        table(siauliai, 2, 4, "Salė", 450, 250, TableShape.SQUARE, 0);
+        table(siauliai, 3, 4, "Salė", 200, 650, TableShape.ROUND, 0);
+        table(siauliai, 4, 4, "Salė", 450, 650, TableShape.ROUND, 0);
+        table(siauliai, 5, 8, "Prie scenos", 800, 460, TableShape.RECT, 90);
+
         // Demo accounts (passwords are listed in README.md)
         user("admin@smukle.lt", "Administratorius", "Admin123!", Role.ADMIN, null);
         User jonas = user("jonas@pastas.lt", "Jonas", "Jonas123!", Role.CLIENT, null);
@@ -107,6 +128,8 @@ public class DataSeeder implements CommandLineRunner {
         User egle = user("egle@smukle.lt", "Eglė", "Padavejas1!", Role.WAITER, senamiestis);
         User mantas = user("mantas@smukle.lt", "Mantas", "Padavejas1!", Role.WAITER, laisves);
         User lina = user("lina@smukle.lt", "Lina", "Padavejas1!", Role.WAITER, klaipeda);
+        User tadas = user("tadas@smukle.lt", "Tadas", "Padavejas1!", Role.WAITER, vilnius);
+        User greta = user("greta@smukle.lt", "Greta", "Padavejas1!", Role.WAITER, siauliai);
 
         // Kaunas, Senamiestis (menu item ids 1–6; #4 is unavailable)
         MenuItem cepelinai = item(senamiestis, "Cepelinai su mėsa", "Du didžkukuliai su spirgučių padažu ir grietine.", "9.50", MenuCategory.MAIN, true);
@@ -128,6 +151,21 @@ public class DataSeeder implements CommandLineRunner {
         MenuItem zuviene = item(klaipeda, "Žuvienė", "Trijų rūšių žuvies sriuba.", "7.20", MenuCategory.SOUP, true);
         MenuItem rukyta = item(klaipeda, "Karštai rūkyta žuvis", "Vietinė žuvis su ruginės duonos skrebučiais.", "11.80", MenuCategory.MAIN, true);
         item(klaipeda, "Šakotis su ledais", "Tradicinis šakotis ir vaniliniai ledai.", "4.20", MenuCategory.DESSERT, true);
+        item(klaipeda, "Naminė gira", "0,5 l.", "2.50", MenuCategory.DRINK, true);
+
+        // Vilnius (ids 17–21)
+        MenuItem cepelinaiV = item(vilnius, "Cepelinai su mėsa", "Du didžkukuliai su spirgučių padažu ir grietine.", "10.50", MenuCategory.MAIN, true);
+        MenuItem kibinaiV = item(vilnius, "Kibinai su aviena", "2 vnt., su sultiniu.", "6.90", MenuCategory.APPETIZER, true);
+        MenuItem saltibarsciaiV = item(vilnius, "Šaltibarščiai", "Su karštomis bulvėmis ir krapais.", "6.20", MenuCategory.SOUP, true);
+        item(vilnius, "Šakotis su ledais", "Tradicinis šakotis ir vaniliniai ledai.", "4.50", MenuCategory.DESSERT, true);
+        MenuItem giraV = item(vilnius, "Naminė gira", "0,5 l.", "2.90", MenuCategory.DRINK, true);
+
+        // Šiauliai (ids 22–26)
+        MenuItem cepelinaiS = item(siauliai, "Cepelinai su mėsa", "Du didžkukuliai su spirgučių padažu ir grietine.", "9.20", MenuCategory.MAIN, true);
+        MenuItem vedaraiS = item(siauliai, "Vėdarai", "Bulviniai vėdarai su kopūstais.", "8.40", MenuCategory.MAIN, true);
+        MenuItem keptaS = item(siauliai, "Kepta duona su sūriu", "Česnakinė duona su lydytu sūriu.", "4.60", MenuCategory.APPETIZER, true);
+        item(siauliai, "Silkė su bulvėmis", "Silkės filė su svogūnais ir virtomis bulvėmis.", "7.50", MenuCategory.MAIN, false);
+        MenuItem giraS = item(siauliai, "Naminė gira", "0,5 l.", "2.40", MenuCategory.DRINK, true);
 
         order(senamiestis, jonas, OrderSource.QR, null, 4, "Jonas", "Be grietinės", OrderStatus.PREPARING, 50,
                 line(cepelinai, 2), line(gira, 2));
@@ -149,6 +187,14 @@ public class DataSeeder implements CommandLineRunner {
                 line(kepta, 2), line(sakotis, 1), line(gira, 3));
         order(senamiestis, null, OrderSource.QR, null, 4, "Jonas", null, OrderStatus.PENDING, 1,
                 line(sakotis, 2));
+        order(vilnius, null, OrderSource.STAFF, tadas, 5, null, "Kiemelyje", OrderStatus.PREPARING, 12,
+                line(cepelinaiV, 3), line(kibinaiV, 2), line(giraV, 3));
+        order(vilnius, ona, OrderSource.ONLINE, null, null, "Ona", "Išsinešimui", OrderStatus.PENDING, 3,
+                line(saltibarsciaiV, 2));
+        order(siauliai, jonas, OrderSource.QR, null, 2, "Jonas", null, OrderStatus.SERVED, 95,
+                line(cepelinaiS, 1), line(giraS, 1));
+        order(siauliai, null, OrderSource.STAFF, greta, 5, null, "Prie scenos", OrderStatus.ACCEPTED, 10,
+                line(vedaraiS, 2), line(keptaS, 2), line(giraS, 4));
 
         log.info("Seeded demo data: {} restaurants, {} tables, {} menu items, {} orders, {} users",
                 restaurants.count(), tables.count(), menuItems.count(), orders.count(), users.count());
