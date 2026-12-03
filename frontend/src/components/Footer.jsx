@@ -13,7 +13,7 @@ export function Footer() {
         <div className="md:col-span-4">
           <p className="font-serif text-2xl font-bold">Smuklė</p>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-cream/70">
-            Lietuviškos virtuvės restoranai Kaune ir Klaipėdoje. Dirbame nuo 1998 m.
+            Lietuviškos virtuvės restoranai didžiuosiuose šalies miestuose. Dirbame nuo 1998 m.
           </p>
         </div>
 

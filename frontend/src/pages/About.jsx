@@ -16,7 +16,7 @@ export function About() {
         </div>
         <div className="grid content-start gap-6 md:col-span-7">
           <p className="text-lg">
-            „Smuklė“ atidaryta 1998 m. Kauno senamiestyje. Dabar turime tris restoranus – du Kaune ir vieną Klaipėdoje.
+            „Smuklė“ atidaryta 1998 m. Kauno senamiestyje. Dabar turime penkis restoranus – du Kaune ir po vieną Klaipėdoje, Vilniuje ir Šiauliuose.
             Cepelinus vis dar lipdome rankomis.
           </p>
           {[
