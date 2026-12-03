@@ -1,0 +1,15 @@
+**[Pradžia](Home.md)**
+
+1. [Uždavinio aprašymas](1-Uzdavinio-aprasymas.md)
+2. [Sistemos architektūra](2-Sistemos-architektura.md)
+3. [Naudotojo sąsaja](3-Naudotojo-sasaja.md)
+4. [API specifikacija](4-API-specifikacija.md)
+   - [Autentifikacija](API-Autentifikacija.md)
+   - [Restoranai](API-Restoranai.md)
+   - [Meniu](API-Meniu.md)
+   - [Staliukai ir QR](API-Staliukai.md)
+   - [Užsakymai](API-Uzsakymai.md)
+5. [Autentifikacija ir autorizacija](5-Autentifikacija-ir-autorizacija.md)
+6. [Diegimas](6-Diegimas.md)
+7. [Testavimas](7-Testavimas.md)
+8. [Išvados](8-Isvados.md)

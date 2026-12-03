@@ -3,12 +3,15 @@
 T120B165 Saityno taikomųjų programų projektavimas, 1–3 laboratoriniai darbai:
 REST API, autentifikacija ir autorizacija su JWT, naudotojo sąsaja (React) ir diegimas debesyje.
 
+> 📖 **Projekto ataskaita (wiki):** [`docs/wiki/Home.md`](docs/wiki/Home.md) – uždavinio aprašymas, architektūra,
+> sąsajos projektas, API specifikacija su kiekvieno metodo atsako kodais ir pavyzdžiais, išvados.
+
 Sistema skirta restoranų tinklui: kiekvienas `Restaurant` įrašas yra atskira tinklo vieta (filialas) su savo
 adresu, darbo laiku, meniu (kainos ir prieinamumas gali skirtis) ir užsakymais.
 
 **Technologijos:**
 - Serveris: Java 21 · Spring Boot 3.5 · Spring Data JPA · Spring Security (OAuth2 Resource Server, JWT) · PostgreSQL 17 · OpenAPI 3 (Swagger UI)
-- Naudotojo sąsaja: React 19 · Vite · React Router · Tailwind CSS 4 · Lucide (SVG ikonos) · Google Fonts (Fraunces, Inter)
+- Naudotojo sąsaja: React 19 · Vite · React Router · Tailwind CSS 4 · Lucide (SVG ikonos) · Google Fonts (Alegreya, Alegreya Sans)
 - Diegimas: Docker Compose · Caddy (statiniai failai, reverse proxy, automatinis HTTPS)
 
 ```
@@ -217,24 +220,24 @@ Kiekvienas langas pateiktas desktop (≥ 768 px) ir mobile (< 768 px) variantais
 
 | Reikalavimas | Įgyvendinimas |
 |---|---|
-| Wireframe'ai | `docs/wireframes/*.svg` – 6 langai, desktop + mobile |
+| Wireframe'ai | `docs/wireframes/*.svg` – 7 langai, desktop + mobile |
 | Responsive (≥ 1 breakpoint) | Pagrindinis lūžis `md` = **768 px** (meniu, tinklelis), papildomai `sm` 640 px ir `lg` 1024 px (krepšelio kortelė → apatinė juosta) |
 | Paveikslėlių prisitaikymas | `img { max-width: 100%; height: auto }` (`src/index.css`); hero ir patiekalų iliustracijos mažėja kartu su konteineriu |
-| Skirtingos Header / Content / Footer sritys | Header – šviesus, permatomas, „sticky“, nuorodos – tamsios „pill“ formos; Content – popieriaus fonas, baltos kortelės, terakotos nuorodos; Footer – tamsus medžio rudas fonas, kreminės nuorodos su terakotos pabraukimu, didžiosiomis raidėmis antraštės |
+| Skirtingos Header / Content / Footer sritys | Header – „sticky“ tamsaus medžio juosta su raudonu apatiniu kraštu, didžiosiomis raidėmis nuorodos; Content – popieriaus spalvos fonas, kortelės; Footer – 12 stulpelių tinklelis su vietų sąrašu ir kontaktais, raudonas viršutinis kraštas |
 | Įvedimo sąsaja, skirtingi input tipai | `email`, `password` (su rodymo mygtuku), `text`, `number`, `tel`, `textarea`, `select`, `checkbox`, `radio` (užsakymo tipas) – formos: užsakymas, registracija, prisijungimas, patiekalas, vieta |
 | Transitions / animacijos | Puslapio elementų `fade-up`, modalų ir šoninio skydelio įslydimas, hamburger meniu išsiskleidimas, krepšelio skaičiaus „bump“, užsakymo eigos juostos pildymas, hover / focus perėjimai, toast pranešimai; gerbiamas `prefers-reduced-motion` |
 | Responsive meniu | ≥ 768 px – horizontalūs punktai; < 768 px – hamburger su animuotu išskleidimu (`aria-expanded`) |
 | Vektorinės ikonos | [Lucide](https://lucide.dev) SVG ikonos; logotipas ir iliustracijos – SVG |
-| Kitoks šriftas | Google Fonts: *Fraunces* (antraštės), *Inter* (tekstas) |
+| Kitoks šriftas | Google Fonts: *Alegreya* (antraštės), *Alegreya Sans* (tekstas) |
 | Modalinis langas | Vietos pasirinkimas, staliuko užsakymai su QR kodu, padavėjo užsakymo įvedimas, patiekalo informacija ir kiekis, užsakymo patvirtinimas (nr., būsena, sudėtis, suma), krepšelio iš kitos vietos pakeitimas, užsakymo atšaukimas, patiekalo / vietos kūrimas ir redagavimas, trynimo patvirtinimai. Native `<dialog>` – fokusas, `Esc` |
-| Spalvos | Šilta paletė: popierius `#f7f3ec`, tamsus medis `#2b211a`, terakota `#a4492a`, alyvuogė `#5c6838` |
+| Spalvos | Šilta paletė: popierius `#f1e9d8`, tamsus medis `#2a1f17`, burokėlių raudona `#8a2a1c`, alyvuogė `#4f5a2e` |
 | Tinklelis | Visi puslapiai – vienas konteineris (`max-w-6xl`, 16/24 px paraštės), 12 stulpelių tinklelis, vienoda tarpų skalė |
 | Matomumas ir pasiekiamumas | Semantinės žymos, `label` ↔ `input` susiejimas, `aria-*` klaidoms, „Pereiti prie turinio“ nuoroda, matomas `focus` žiedas, kontrastas ≥ WCAG AA |
 | Aiškios formos | Vienodas laukų išdėstymas (`Field`): etiketė, privalomumo žymė `*`, užuomina, serverio validacijos klaida po lauku |
 
 ## OpenAPI specifikacija
 
-- Failas: [`src/main/resources/static/openapi.yaml`](src/main/resources/static/openapi.yaml)
+- Failas: [`src/main/resources/static/api-spec.yaml`](src/main/resources/static/api-spec.yaml)
 - Swagger UI (paleidus programą): <http://localhost:8080/swagger-ui.html> – prisijungus per `POST /auth/login`,
   `accessToken` įklijuoti paspaudus **Authorize**.
 
@@ -268,8 +271,8 @@ Aplinkos kintamieji:
 | `JWT_SECRET` | kūrimo raktas | JWT pasirašymo raktas (≥ 32 simboliai) – **produkcijoje būtina pakeisti** |
 | `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` | `15m` / `7d` | Žetonų galiojimas |
 
-Paleidus tuščią DB automatiškai užpildoma demonstraciniais duomenimis: tinklas „Smuklė“ su 3 vietomis (Kaunas – Senamiestis, Kaunas – Laisvės al., Klaipėda), 15 meniu punktų, 7 užsakymai
-ir 4 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
+Paleidus tuščią DB automatiškai užpildoma demonstraciniais duomenimis: tinklas „Smuklė“ su 3 vietomis (Kaunas – Senamiestis, Kaunas – Laisvės al., Klaipėda), 15 meniu punktų, 24 staliukai, 10 užsakymų
+ir 7 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti iš naujo su PostgreSQL: `docker compose down -v`.
 
 ## Diegimas debesyje
 

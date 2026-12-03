@@ -37,9 +37,9 @@ app:
     access-ttl: ${JWT_ACCESS_TTL:15m}
     refresh-ttl: ${JWT_REFRESH_TTL:7d}
 
-# Swagger UI shows the hand-written OpenAPI spec (src/main/resources/static/openapi.yaml)
+# Swagger UI shows the hand-written OpenAPI spec (src/main/resources/static/api-spec.yaml)
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
-    url: /openapi.yaml
+    url: /api-spec.yaml
     persist-authorization: true

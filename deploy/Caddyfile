@@ -6,7 +6,7 @@
 	encode zstd gzip
 
 	# REST API and its documentation -> Spring Boot
-	@api path /api/* /swagger-ui* /swagger-ui/* /v3/api-docs* /openapi.yaml
+	@api path /api/* /swagger-ui* /swagger-ui/* /v3/api-docs* /api-spec.yaml
 	handle @api {
 		reverse_proxy api:8080
 	}

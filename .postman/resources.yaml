@@ -4,7 +4,7 @@ workspace:
 
 localResources:
   specs:
-    - ../src/main/resources/static/openapi.yaml
+    - ../src/main/resources/static/api-spec.yaml
 
 # Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
 
