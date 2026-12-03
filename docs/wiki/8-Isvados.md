@@ -18,9 +18,9 @@
 5. **Naudotojo sąsaja** atitinka sąsajos reikalavimus: suprojektuoti 7 langų wireframe'ai (desktop ir mobile),
    responsive išdėstymas su 768 px lūžio tašku, modaliniai langai, animacijos su `prefers-reduced-motion`,
    prieinamumas (semantinės žymos, `aria-*`, klaviatūros valdymas, įskaitant staliukų stumdymą rodyklėmis).
-6. **Diegimas** paprastas ir atkartojamas: trys Docker konteineriai, vienintelis viešas – Caddy, kuris aptarnauja
-   React programą, peradresuoja `/api` ir automatiškai gauna HTTPS sertifikatą. Tas pats adresas naršyklei ir API
-   pašalina CORS poreikį.
+6. **Diegimas** paprastas ir atkartojamas: API ir DB – Docker konteineriai, API pasiekiamas tik iš paties serverio;
+   serverio Caddy aptarnauja React programą, peradresuoja `/api` ir automatiškai gauna HTTPS sertifikatą. Tas pats
+   adresas naršyklei ir API pašalina CORS poreikį.
 7. **Kokybė patikrinta automatiškai:** Postman kolekcija (92 užklausos, 277 patikrinimai) apima visus metodus ir klaidų
    atvejus ir gali būti kartojama; JUnit testai tikrina užsakymų teisių taisykles.
 

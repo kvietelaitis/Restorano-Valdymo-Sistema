@@ -4,14 +4,15 @@
 
 ![UML diegimo diagrama](../diagrams/deployment.svg)
 
-Visa sistema veikia vienoje debesų virtualioje mašinoje kaip trys Docker konteineriai
-([`docker-compose.prod.yml`](../../docker-compose.prod.yml)):
+Visa sistema veikia viename debesų serveryje: API ir DB – Docker konteineriai
+([`docker-compose.prod.yml`](../../docker-compose.prod.yml)), o serveryje jau veikiantis Caddy – vienintelis
+pasiekiamas iš interneto.
 
-| Konteineris | Kas jame | Ryšiai |
+| Komponentas | Kas tai | Ryšiai |
 |---|---|---|
-| `web` | Caddy 2 su sukompiliuota React programa ([`deploy/web.Dockerfile`](../../deploy/web.Dockerfile), [`deploy/Caddyfile`](../../deploy/Caddyfile)) | Vienintelis pasiekiamas iš interneto (80 / 443). `/api/*`, Swagger → `api:8080`, visa kita – SPA failai (`try_files … /index.html`). Automatiškai gauna Let's Encrypt sertifikatą |
-| `api` | Spring Boot REST API (`restoranas.jar`, [`Dockerfile`](../../Dockerfile)) | Pasiekiamas tik Docker tinkle. Jungiasi prie `db` per JDBC |
-| `db` | PostgreSQL 17, duomenys tome `pgdata` | Pasiekiamas tik Docker tinkle |
+| Caddy (serveryje, ne Docker) | Svetainės blokas [`deploy/Caddyfile`](../../deploy/Caddyfile), sukompiliuota React programa `/var/www/smukle` | Klausosi 80 / 443, automatiškai gauna Let's Encrypt sertifikatą. `/api/*`, Swagger → `127.0.0.1:8080`, visa kita – SPA failai (`try_files … /index.html`) |
+| `api` konteineris | Spring Boot REST API (`restoranas.jar`, [`Dockerfile`](../../Dockerfile)) | Prievadas atidarytas tik `127.0.0.1:8080` (ne internetui). Jungiasi prie `db` per JDBC |
+| `db` konteineris | PostgreSQL 17, duomenys tome `pgdata` | Pasiekiamas tik Docker tinkle |
 
 Naršyklė ir API kalbasi tuo pačiu adresu (`/api` – tas pats domenas), todėl CORS nereikia. Kuriant Caddy vaidmenį
 atlieka Vite (`frontend/vite.config.js` – `/api` peradresuojama į `localhost:8080`).

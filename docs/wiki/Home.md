@@ -36,10 +36,10 @@ API metodai pagal resursą: [Autentifikacija](API-Autentifikacija.md) · [Restor
 | **0. Projekto aprašas** | Paskirtis, funkciniai reikalavimai, architektūra, technologijų pasirinkimas | [1](1-Uzdavinio-aprasymas.md), [2](2-Sistemos-architektura.md) |
 | **1. REST API** | 4 hierarchiškai susiję resursai (restoranas → meniu / staliukai → užsakymai → punktai), CRUD, hierarchiniai metodai, PostgreSQL su pradiniais duomenimis, prasmingi atsako kodai (200, 201, 204, 400, 404, 409, 415, 422), OpenAPI, Postman demonstracija | [4](4-API-specifikacija.md), [7](7-Testavimas.md) |
 | **2. Autentifikacija ir autorizacija** | JWT (rolė žetone), `refreshToken` rotacija, 3 rolės + svečias, savininko ir darbo vietos taisyklės, 401 / 403 | [5](5-Autentifikacija-ir-autorizacija.md) |
-| **3. Naudotojo sąsaja ir diegimas** | Wireframe'ai, React SPA (responsive, modalai, animacijos, prieinamumas), diegimas debesyje (Docker Compose + Caddy, HTTPS) | [3](3-Naudotojo-sasaja.md), [6](6-Diegimas.md) |
+| **3. Naudotojo sąsaja ir diegimas** | Wireframe'ai, React SPA (responsive, modalai, animacijos, prieinamumas), diegimas debesyje (Docker Compose + serverio Caddy, HTTPS) | [3](3-Naudotojo-sasaja.md), [6](6-Diegimas.md) |
 
 ## Technologijos
 
 - **Serveris:** Java 21 · Spring Boot 3.5 · Spring Data JPA · Spring Security (OAuth2 Resource Server, JWT) · Flyway · PostgreSQL 17
 - **Naudotojo sąsaja:** React 19 · Vite · React Router 7 · Tailwind CSS 4 · Lucide ikonos · `qrcode`
-- **Diegimas:** Docker Compose · Caddy 2 (statiniai failai, reverse proxy, automatinis HTTPS)
+- **Diegimas:** Docker Compose (API + PostgreSQL) · serverio Caddy 2 (statiniai failai, reverse proxy, automatinis HTTPS)

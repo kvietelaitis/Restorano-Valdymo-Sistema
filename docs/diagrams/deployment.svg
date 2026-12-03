@@ -24,32 +24,32 @@
 <polygon points="970,40 980,30 980,530 970,540" fill="#d6c9ae" stroke="#2a1f17"/>
 <rect x="360" y="40" width="610" height="500" fill="#f4efe4" stroke="#2a1f17"/>
 <text x="665.0" y="58" class="s">«device»</text>
-<text x="665.0" y="75" class="n">Debesų VM (Ubuntu 24.04)</text>
-<polygon points="380,90 390,80 960,80 950,90" fill="#e3d9c4" stroke="#2a1f17"/>
+<text x="665.0" y="75" class="n">Debesų VM / serveris (Ubuntu)</text>
+<polygon points="380,110 390,100 640,100 630,110" fill="#e3d9c4" stroke="#2a1f17"/>
+<polygon points="630,110 640,100 640,340 630,350" fill="#d6c9ae" stroke="#2a1f17"/>
+<rect x="380" y="110" width="250" height="240" fill="#e8efdc" stroke="#2a1f17"/>
+<text x="505.0" y="128" class="s">«executionEnvironment»</text>
+<text x="505.0" y="145" class="n">Caddy 2 (serveryje, ne Docker)</text>
+<rect x="398" y="165" width="214" height="42" fill="#fff8e1" stroke="#2a1f17"/>
+<path d="M594,171 h7 l4,4 v10 h-11 z M601,171 v4 h4" fill="none" stroke="#2a1f17"/>
+<text x="499.0" y="179" class="s">«artifact»</text>
+<text x="499.0" y="193" class="a">Caddyfile</text>
+<text x="499.0" y="204" class="t">svetainės blokas, HTTPS</text>
+<rect x="398" y="217" width="214" height="42" fill="#fff8e1" stroke="#2a1f17"/>
+<path d="M594,223 h7 l4,4 v10 h-11 z M601,223 v4 h4" fill="none" stroke="#2a1f17"/>
+<text x="499.0" y="231" class="s">«artifact»</text>
+<text x="499.0" y="245" class="a">React build</text>
+<text x="499.0" y="256" class="t">/var/www/smukle (dist/)</text>
+<rect x="398" y="269" width="214" height="42" fill="#fff8e1" stroke="#2a1f17"/>
+<path d="M594,275 h7 l4,4 v10 h-11 z M601,275 v4 h4" fill="none" stroke="#2a1f17"/>
+<text x="499.0" y="283" class="s">«artifact»</text>
+<text x="499.0" y="297" class="a">TLS sertifikatai</text>
+<text x="499.0" y="308" class="t">Let's Encrypt</text>
+<polygon points="680,90 690,80 960,80 950,90" fill="#e3d9c4" stroke="#2a1f17"/>
 <polygon points="950,90 960,80 960,515 950,525" fill="#d6c9ae" stroke="#2a1f17"/>
-<rect x="380" y="90" width="570" height="435" fill="#ebe4d3" stroke="#2a1f17"/>
-<text x="665.0" y="108" class="s">«executionEnvironment»</text>
-<text x="665.0" y="125" class="n">Docker Engine (docker compose)</text>
-<polygon points="400,145 410,135 640,135 630,145" fill="#e3d9c4" stroke="#2a1f17"/>
-<polygon points="630,145 640,135 640,350 630,360" fill="#d6c9ae" stroke="#2a1f17"/>
-<rect x="400" y="145" width="230" height="215" fill="#e8efdc" stroke="#2a1f17"/>
-<text x="515.0" y="163" class="s">«container»</text>
-<text x="515.0" y="180" class="n">web: Caddy 2.10</text>
-<rect x="418" y="200" width="194" height="42" fill="#fff8e1" stroke="#2a1f17"/>
-<path d="M594,206 h7 l4,4 v10 h-11 z M601,206 v4 h4" fill="none" stroke="#2a1f17"/>
-<text x="509.0" y="214" class="s">«artifact»</text>
-<text x="509.0" y="228" class="a">Caddyfile</text>
-<text x="509.0" y="239" class="t">reverse proxy, HTTPS</text>
-<rect x="418" y="252" width="194" height="42" fill="#fff8e1" stroke="#2a1f17"/>
-<path d="M594,258 h7 l4,4 v10 h-11 z M601,258 v4 h4" fill="none" stroke="#2a1f17"/>
-<text x="509.0" y="266" class="s">«artifact»</text>
-<text x="509.0" y="280" class="a">React build (/srv)</text>
-<text x="509.0" y="291" class="t">npm run build → dist/</text>
-<rect x="418" y="304" width="194" height="42" fill="#fff8e1" stroke="#2a1f17"/>
-<path d="M594,310 h7 l4,4 v10 h-11 z M601,310 v4 h4" fill="none" stroke="#2a1f17"/>
-<text x="509.0" y="318" class="s">«artifact»</text>
-<text x="509.0" y="332" class="a">caddy_data</text>
-<text x="509.0" y="343" class="t">tomas: TLS sertifikatai</text>
+<rect x="680" y="90" width="270" height="435" fill="#ebe4d3" stroke="#2a1f17"/>
+<text x="815.0" y="108" class="s">«executionEnvironment»</text>
+<text x="815.0" y="125" class="n">Docker Engine (compose)</text>
 <polygon points="700,145 710,135 940,135 930,145" fill="#e3d9c4" stroke="#2a1f17"/>
 <polygon points="930,145 940,135 940,300 930,310" fill="#d6c9ae" stroke="#2a1f17"/>
 <rect x="700" y="145" width="230" height="165" fill="#e8efdc" stroke="#2a1f17"/>
@@ -75,12 +75,12 @@
 <text x="809.0" y="454" class="s">«artifact»</text>
 <text x="809.0" y="468" class="a">restoranas DB</text>
 <text x="809.0" y="479" class="t">tomas pgdata, Flyway migracijos</text>
-<line x1="260" y1="260" x2="400" y2="260" stroke="#2a1f17" stroke-width="1.5"/>
+<line x1="260" y1="260" x2="380" y2="260" stroke="#2a1f17" stroke-width="1.5"/>
 <text x="268" y="236" class="l">HTTPS :443</text>
 <text x="268" y="250" class="l">/ ir /api/*</text>
 <line x1="630" y1="190" x2="700" y2="190" stroke="#2a1f17" stroke-width="1.5"/>
 <text x="0" y="0" class="l"></text>
-<text x="665" y="183" class="l" style="text-anchor:middle">HTTP :8080</text><text x="665" y="205" class="l" style="text-anchor:middle">/api/*</text>
+<text x="665" y="183" class="l" style="text-anchor:middle">HTTP :8080</text><text x="665" y="205" class="l" style="text-anchor:middle">localhost</text>
 <line x1="815" y1="310" x2="815" y2="385" stroke="#2a1f17" stroke-width="1.5"/>
 <text x="823" y="352" class="l">JDBC / TCP :5432</text>
 </svg>

@@ -1,19 +1,17 @@
-# SITE_ADDRESS:
-#   ":80"                    – plain HTTP on the server's IP
-#   "smukle.example.com"     – a domain pointing to the server; Caddy obtains a Let's Encrypt certificate automatically
-#   "1-2-3-4.sslip.io"       – free wildcard DNS for an IP (no domain needed), also gets HTTPS
-{$SITE_ADDRESS::80} {
+# Site block for the server's existing Caddy: add it to /etc/caddy/Caddyfile (or `import` this file)
+# and run `sudo systemctl reload caddy`. Replace smukle.example.com with your domain (or <ip-with-dashes>.sslip.io).
+smukle.example.com {
 	encode zstd gzip
 
-	# REST API and its documentation -> Spring Boot
+	# REST API and its documentation -> Spring Boot container (docker-compose.prod.yml, API_PORT)
 	@api path /api/* /swagger-ui* /swagger-ui/* /v3/api-docs* /api-spec.yaml
 	handle @api {
-		reverse_proxy api:8080
+		reverse_proxy 127.0.0.1:8080
 	}
 
-	# React single-page app
+	# React single-page app: frontend/dist copied here (see docs/wiki/6-Diegimas.md)
 	handle {
-		root * /srv
+		root * /var/www/smukle
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		try_files {path} /index.html

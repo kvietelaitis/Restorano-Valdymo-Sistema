@@ -1,5 +1,6 @@
-# Production: Caddy (React + reverse proxy, HTTPS) -> Spring Boot API -> PostgreSQL.
-# Only Caddy is exposed to the internet. Configure values in .env (see .env.example).
+# Production: Spring Boot API -> PostgreSQL. The server's own Caddy serves the React build and proxies /api
+# to the API (see deploy/Caddyfile). The API listens on 127.0.0.1 only, so just the host's Caddy can reach it.
+# Configure values in .env (see .env.example).
 services:
   db:
     image: postgres:17
@@ -29,24 +30,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       JAVA_TOOL_OPTIONS: -Xmx384m
-
-  web:
-    build:
-      context: .
-      dockerfile: deploy/web.Dockerfile
-    restart: unless-stopped
-    depends_on:
-      - api
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "443:443"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
+      - "127.0.0.1:${API_PORT:-8080}:8080"
 
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:

@@ -12,7 +12,7 @@ adresu, darbo laiku, meniu (kainos ir prieinamumas gali skirtis) ir užsakymais.
 **Technologijos:**
 - Serveris: Java 21 · Spring Boot 3.5 · Spring Data JPA · Spring Security (OAuth2 Resource Server, JWT) · PostgreSQL 17 · OpenAPI 3 (Swagger UI)
 - Naudotojo sąsaja: React 19 · Vite · React Router · Tailwind CSS 4 · Lucide (SVG ikonos) · Google Fonts (Alegreya, Alegreya Sans)
-- Diegimas: Docker Compose · Caddy (statiniai failai, reverse proxy, automatinis HTTPS)
+- Diegimas: Docker Compose (API + PostgreSQL) · serverio Caddy (statiniai failai, reverse proxy, automatinis HTTPS)
 
 ```
 Naršyklė ──HTTPS──> Caddy ──┬── /            React SPA (frontend/dist)
@@ -276,25 +276,26 @@ ir 7 demonstracinės paskyros (išjungti: `--app.seed=false`). Norint pradėti i
 
 ## Diegimas debesyje
 
-Produkcinė konfigūracija – [`docker-compose.prod.yml`](docker-compose.prod.yml): `db` (PostgreSQL) → `api` (Spring Boot) →
-`web` (Caddy su sukompiliuota React programa, [`deploy/Caddyfile`](deploy/Caddyfile)). Į internetą atidarytas tik Caddy (80/443).
-
-Bet kurioje debesų VM (AWS EC2, Azure VM, Google Compute Engine; pakanka 1 vCPU / 1–2 GB RAM, Ubuntu 24.04):
+Produkcinė konfigūracija – [`docker-compose.prod.yml`](docker-compose.prod.yml): `db` (PostgreSQL) → `api` (Spring Boot,
+pasiekiamas tik `127.0.0.1:8080`). Serveryje jau veikiantis Caddy aptarnauja sukompiliuotą React programą ir `/api`
+peradresuoja į API – svetainės blokas [`deploy/Caddyfile`](deploy/Caddyfile).
 
 ```bash
-# 1. VM: atidaryti 22, 80, 443 prievadus (security group / firewall)
-# 2. Įdiegti Docker
+# 1. Serveryje jau veikia Caddy (80 / 443). Įdiegti Docker, jei jo nėra
 curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER && newgrp docker
-# 3. Kodas ir konfigūracija
+# 2. Kodas ir konfigūracija
 git clone https://github.com/kvietelaitis/Restorano-Valdymo-Sistema.git && cd Restorano-Valdymo-Sistema
-cp .env.example .env
-#   POSTGRES_PASSWORD, JWT_SECRET (openssl rand -base64 48)
-#   SITE_ADDRESS=<vm-ip-su-brūkšneliais>.sslip.io  -> automatinis HTTPS be domeno (pvz. 34-118-20-5.sslip.io)
-# 4. Paleisti
+cp .env.example .env            # POSTGRES_PASSWORD, JWT_SECRET (openssl rand -base64 48), API_PORT
+# 3. API + DB (API klausosi tik 127.0.0.1:8080)
 docker compose -f docker-compose.prod.yml up -d --build
+# 4. React programa: sukompiliuoti (Node nereikia – naudojamas konteineris) ir nukopijuoti Caddy'ui
+docker run --rm -v "$PWD/frontend":/app -w /app node:22-alpine sh -c "npm ci && npm run build"
+sudo mkdir -p /var/www/smukle && sudo rsync -a --delete frontend/dist/ /var/www/smukle/
+# 5. Caddy: įtraukti deploy/Caddyfile svetainės bloką (pakeisti domeną) ir perkrauti
+sudo systemctl reload caddy
 ```
 
-Atnaujinimas: `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+Atnaujinimas: `git pull`, tada 3 ir 4 žingsniai (Caddy perkrauti nereikia).
 
 ## Demonstracija (Postman)
 
